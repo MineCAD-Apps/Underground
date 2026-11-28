@@ -3,6 +3,7 @@ const CACHE = 'visor-mina-v10';
 const PRECACHE = [
   './',
   './index.html',
+  './logo-minecad.png',
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=10',

@@ -53,14 +53,22 @@
     }
 
     #topbar .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       font-family: var(--mono);
       font-size: 13px;
       color: var(--accent);
       letter-spacing: 0.08em;
       white-space: nowrap;
+      text-decoration: none;
+      border-radius: 4px;
     }
 
-    #topbar .logo span { color: var(--muted); }
+    #topbar .logo img { width: 32px; height: 32px; object-fit: contain; }
+    #topbar .logo strong { display: block; font-weight: 400; }
+    #topbar .logo small { display: block; color: var(--text); font-family: var(--sans); font-size: 10px; letter-spacing: 0.02em; }
+    #topbar .logo:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
     #topbar .sep { flex: 1; }
 
@@ -404,6 +412,7 @@
 
     /* ── MOBILE ── */
     @media (max-width: 600px) {
+      #topbar .logo small { display: none; }
       #btn-menu-toggle { display: flex; }
       #sidebar {
         width: 80vw;
@@ -469,13 +478,16 @@
 <body>
 
 <!-- TOPBAR -->
-<div id="topbar">
+<header id="topbar">
   <button class="top-btn" id="btn-menu-toggle" title="Menú">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
     </svg>
   </button>
-  <div class="logo">VISOR<span>·</span>MINA <span>3D</span></div>
+  <a class="logo" href="https://minecad-apps.github.io/reporte-operativo-mina/" aria-label="Ir al inicio de MineCAD" title="Inicio de MineCAD">
+    <img src="./logo-minecad.png" alt="" width="32" height="32" />
+    <div><strong>MINECAD</strong><small>Underground · Visor Mina 3D</small></div>
+  </a>
   <div class="sep"></div>
   <div id="zone-label">—</div>
   <button class="top-btn" id="btn-fullscreen" title="Pantalla completa">
@@ -483,7 +495,7 @@
       <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
     </svg>
   </button>
-</div>
+</header>
 
 <!-- MAIN -->
 <div id="main">
