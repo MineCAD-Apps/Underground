@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v10';
+const CACHE = 'visor-mina-v11';
 
 const PRECACHE = [
   './',
@@ -32,8 +32,23 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  // Cache STL files and models.json with cache-first strategy
-  if (url.pathname.endsWith('.stl') || url.pathname.endsWith('models.json') || url.pathname.endsWith('zones.json')) {
+  if (url.pathname.endsWith('models.json') || url.pathname.endsWith('zones.json')) {
+    event.respondWith(caches.open(CACHE).then(async cache => {
+      try {
+        const response = await fetch(event.request);
+        if (response.ok) await cache.put(event.request, response.clone());
+        return response;
+      } catch (error) {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        throw error;
+      }
+    }));
+    return;
+  }
+
+  // Cache STL geometry; load manifests from the network so category changes appear on reload.
+  if (url.pathname.endsWith('.stl')) {
     event.respondWith(
       caches.open(CACHE).then(cache =>
         cache.match(event.request).then(cached => {

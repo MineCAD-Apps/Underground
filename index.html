@@ -168,6 +168,9 @@
       flex-shrink: 0;
     }
 
+    .model-category { border-bottom: 1px solid var(--border); }
+    .model-category > summary { padding: 11px 12px; cursor: pointer; font-size: 13px; color: var(--text); }
+    .category-empty { padding: 4px 16px 12px; color: var(--text); font-size: 12px; }
     /* Model list */
     #model-list {
       flex: 1;
@@ -277,6 +280,8 @@
     .ctrl-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
 
     #network-controls { padding: 10px; display: grid; gap: 6px; border-top: 1px solid var(--border); }
+    #profile-controls { font-size: 12px; }
+    #profile-azimuth { width: 68px; background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: 4px; }
     #network-status { font-size: 11px; overflow-wrap: anywhere; }
     #network-status:empty { display: none; }
     #utility-bombeo { --network-color: #fff34b; }
@@ -505,7 +510,7 @@
     <div class="sidebar-section">Zonas</div>
     <div id="zone-list"></div>
 
-    <div class="sidebar-section">Modelos en escena</div>
+    <div class="sidebar-section">Capas de la mina</div>
     <div id="model-list"></div>
 
     <div id="network-controls" aria-label="Redes de mina">
@@ -555,6 +560,14 @@
         </button>
       </div>
 
+      <div class="ctrl-row">
+        <button class="ctrl-btn" id="btn-plan" type="button">Planta</button>
+        <button class="ctrl-btn" id="btn-longitudinal" type="button">Longitudinal</button>
+      </div>
+      <label id="profile-controls" hidden>
+        Azimut del perfil
+        <input id="profile-azimuth" type="number" min="0" max="360" value="90" step="1" title="0° norte-sur · 90° este-oeste" /> °
+      </label>
       <!-- Fila 4: Mostrar / Ocultar -->
       <div class="ctrl-row">
         <button class="ctrl-btn" id="btn-show-all">Mostrar todo</button>
@@ -658,14 +671,24 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   // interaction
   let rotX = 0, rotY = 0, panX = 0, panY = 0, panZ = 0, zoom = 1;
   let autoRotate = false;
+  let viewMode = 'libre';
+  let profileAzimuth = 90;
   let wireframeOn = false;
   let labelsOn = false;
   let baseDist = 800; // updated after fit
   let sceneGroup = new THREE.Group(); scene.add(sceneGroup);
   const cadToScene = new THREE.Matrix4().makeRotationX(THREE.MathUtils.degToRad(-90));
+  const cadEast = new THREE.Vector3(1, 0, 0).transformDirection(cadToScene);
+  const cadNorth = new THREE.Vector3(0, 1, 0).transformDirection(cadToScene);
+  const cadUp = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene);
   const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView);
   resize();
   window.addEventListener('resize', resize);
+  const MODEL_CATEGORIES = [
+    { key: 'topografia', label: 'Topografía' },
+    { key: 'geologia', label: 'Geología' },
+    { key: 'proyectos', label: 'Proyectos' }
+  ];
   let zoneLoad = 0;
   let networkView = false;
   const pivotLocal = new THREE.Vector3();
@@ -683,6 +706,14 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
     material.color.setHex(networkView ? 0x248bd1 : model.color);
     material.opacity = networkView ? 0.18 : model.opacity;
     material.depthWrite = !networkView;
+    if (!model.projectWire && model.category === 'proyectos') {
+      model.projectWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
+        color: 0xffc178, wireframe: true, transparent: true, opacity: 0.18, depthWrite: false
+      }));
+      model.projectWire.raycast = () => {};
+      model.mesh.add(model.projectWire);
+    }
+    if (model.projectWire) model.projectWire.visible = !networkView;
     if (!model.networkWire && networkView) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
         color: 0x53b9ff, wireframe: true, transparent: true, opacity: 0.12,
@@ -751,18 +782,33 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
         const r = await fetch(path + 'models.json');
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
-        const modelNames = j.models || [];
+        for (const key of ['models', 'topografia', 'geologia', 'proyectos']) {
+          if (j[key] !== undefined && !Array.isArray(j[key])) throw new Error(key + ' debe ser una lista.');
+        }
+        const seen = new Set();
+        const modelNames = MODEL_CATEGORIES.flatMap(category => {
+          const names = category.key === 'topografia' ? [...(j.models || []), ...(j.topografia || [])] : (j[category.key] || []);
+          if (!Array.isArray(names)) throw new Error('La categoría ' + category.label + ' debe ser una lista.');
+          return names.filter(name => {
+            if (typeof name !== 'string' || !name.trim()) throw new Error('Nombre STL inválido en ' + category.label);
+            if (seen.has(name)) return false;
+            seen.add(name);
+            return true;
+          }).map(name => ({ name, category: category.key }));
+        });
         zones.push({
           name,
           path,
           servicios: j.servicios,
-          models: modelNames.map(mn => ({
+          expanded: {},
+          models: modelNames.map(({ name: mn, category }) => ({
             name: mn,
+            category,
             path: path + mn,
-            color: nextColor(),
+            color: category === 'proyectos' ? 0xffa047 : nextColor(),
             mesh: null,
             visible: true,
-            opacity: 1.0,
+            opacity: category === 'proyectos' ? 0.55 : 1.0,
             status: 'pending',
           }))
         });
@@ -813,6 +859,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
     zones.forEach(z => z.models.forEach(m => {
       if (m.mesh) {
         sceneGroup.remove(m.mesh);
+        if (m.projectWire) { m.projectWire.material.dispose(); m.projectWire = null; }
         if (m.networkWire) { m.networkWire.material.dispose(); m.networkWire = null; }
         m.mesh.geometry.dispose();
         m.mesh.material.dispose();
@@ -928,9 +975,27 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   function renderModelList() {
     modelListEl.innerHTML = '';
     const zone = zones[activeZoneIdx];
-    if (!zone || !zone.models.length) return;
-
-    zone.models.forEach(model => {
+    if (!zone) return;
+    zone.expanded ||= {};
+    MODEL_CATEGORIES.forEach(category => {
+      const models = zone.models.filter(model => model.category === category.key);
+      const section = document.createElement('details');
+      section.className = 'model-category';
+      section.open = Boolean(zone.expanded[category.key]);
+      const summary = document.createElement('summary');
+      summary.textContent = category.label + ' (' + models.length + ')';
+      section.appendChild(summary);
+      section.addEventListener('toggle', () => {
+        if (section.isConnected) zone.expanded[category.key] = section.open;
+      });
+      modelListEl.appendChild(section);
+      if (!models.length) {
+        const empty = document.createElement('p');
+        empty.className = 'category-empty';
+        empty.textContent = 'Sin objetos';
+        section.appendChild(empty);
+      }
+      models.forEach(model => {
         const el = document.createElement('div');
         el.className = 'model-item' +
           (model.visible ? ' visible' : '') +
@@ -983,7 +1048,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
           });
         }
 
-        modelListEl.appendChild(el);
+        section.appendChild(el);
 
         // Opacity slider row — always rendered below, shown when visible
         if (model.mesh) {
@@ -1004,9 +1069,10 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
           });
           opRow.appendChild(slider);
           opRow.appendChild(valLbl);
-          modelListEl.appendChild(opRow);
+          section.appendChild(opRow);
         }
       });
+    });
   }
 
   function updateStats() {
@@ -1086,6 +1152,8 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
      FIT CAMERA to all visible meshes
   ═══════════════════════════════════════════════ */
   function fitCamera() {
+    viewMode = 'libre';
+    updateViewButtons();
     sceneGroup.rotation.set(0, 0, 0);
     sceneGroup.position.set(0, 0, 0);
     pivotLocal.set(0, 0, 0);
@@ -1271,18 +1339,45 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   function getActiveCamera() { return useOrtho ? orthoCamera : camera; }
 
   document.getElementById('btn-perspective').addEventListener('click', function() {
-    if (!useOrtho) return;
+    viewMode = 'libre';
+    updateViewButtons();
     useOrtho = false;
     document.getElementById('btn-perspective').classList.add('active');
     document.getElementById('btn-ortho').classList.remove('active');
   });
 
   document.getElementById('btn-ortho').addEventListener('click', function() {
-    if (useOrtho) return;
+    viewMode = 'libre';
+    updateViewButtons();
     buildOrthoCamera();
     useOrtho = true;
     document.getElementById('btn-ortho').classList.add('active');
     document.getElementById('btn-perspective').classList.remove('active');
+  });
+
+  function updateViewButtons() {
+    document.getElementById('btn-plan').classList.toggle('active', viewMode === 'planta');
+    document.getElementById('btn-longitudinal').classList.toggle('active', viewMode === 'longitudinal');
+    document.getElementById('profile-controls').hidden = viewMode !== 'longitudinal';
+  }
+
+  function selectView(mode) {
+    cancelHold();
+    fitCamera();
+    viewMode = mode;
+    buildOrthoCamera();
+    useOrtho = true;
+    document.getElementById('btn-perspective').classList.remove('active');
+    document.getElementById('btn-ortho').classList.add('active');
+    updateViewButtons();
+  }
+
+  document.getElementById('btn-plan').addEventListener('click', () => selectView('planta'));
+  document.getElementById('btn-longitudinal').addEventListener('click', () => selectView('longitudinal'));
+  document.getElementById('profile-azimuth').addEventListener('change', function() {
+    const value = Number(this.value);
+    if (this.value.trim() && Number.isFinite(value)) profileAzimuth = ((value % 360) + 360) % 360;
+    this.value = profileAzimuth;
   });
 
   // Start with perspective active
@@ -1494,12 +1589,24 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
     sceneGroup.position.copy(pivotWorld).sub(rotatedPivot);
 
     const d = baseDist / zoom;
-    camera.position.set(panX + d * 0.6, panY + d * 0.4, panZ + d);
+    camera.up.copy(cadUp);
+    if (viewMode === 'planta') {
+      camera.up.copy(cadNorth);
+      camera.position.set(panX, panY, panZ).addScaledVector(cadUp, d);
+    } else if (viewMode === 'longitudinal') {
+      const azimuth = THREE.MathUtils.degToRad(profileAzimuth);
+      camera.position.set(panX, panY, panZ)
+        .addScaledVector(cadEast, d * Math.cos(azimuth))
+        .addScaledVector(cadNorth, -d * Math.sin(azimuth));
+    } else {
+      camera.position.set(panX + d * 0.6, panY + d * 0.4, panZ + d);
+    }
     camera.lookAt(panX, panY, panZ);
 
     if (useOrtho && orthoCamera) {
       // Sync ortho camera to same position/orientation as perspective
       orthoCamera.position.copy(camera.position);
+      orthoCamera.up.copy(camera.up);
       orthoCamera.lookAt(panX, panY, panZ);
       // Update ortho frustum size based on zoom
       const aspect = container.clientWidth / container.clientHeight;
