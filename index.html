@@ -600,6 +600,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=10';
+import { createSurfaceLayers } from './surface-layers.js?v=13';
 
 (function () {
   'use strict';
@@ -682,6 +683,17 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   const cadNorth = new THREE.Vector3(0, 1, 0).transformDirection(cadToScene);
   const cadUp = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene);
   const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView);
+  const surfaceLayers = createSurfaceLayers(THREE, sceneGroup, cadToScene, origin => {
+    const zone = zones[activeZoneIdx];
+    if (!zone.origin) {
+      zone.origin = new THREE.Vector3(...origin);
+      utilityLayers.setZone(zone, zone.origin);
+    }
+    const mode = viewMode;
+    fitCamera();
+    viewMode = mode;
+    updateViewButtons();
+  });
   resize();
   window.addEventListener('resize', resize);
   const MODEL_CATEGORIES = [
@@ -800,6 +812,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
           name,
           path,
           servicios: j.servicios,
+          superficie: typeof j.superficie === 'string' ? j.superficie : null,
           expanded: {},
           models: modelNames.map(({ name: mn, category }) => ({
             name: mn,
@@ -889,11 +902,17 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
     pivotLocal.set(0, 0, 0);
     pivotWorld.set(0, 0, 0);
     utilityLayers.setZone(null);
+    surfaceLayers.setZone(null);
     clearScene();
     renderZoneList();
     renderModelList();
 
-    if (!zone.models.length) { hideLoading(); return; }
+    if (!zone.models.length) {
+      zone.origin = null;
+      surfaceLayers.setZone(zone, null);
+      hideLoading();
+      return;
+    }
 
     showLoading('Cargando zona: ' + zone.name, '0 / ' + zone.models.length + ' modelos');
 
@@ -941,8 +960,10 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
 
     panX = 0; panY = 0; rotX = 0; rotY = 0; zoom = 1;
     const origin = centerZoneAtOrigin(zone);
+    zone.origin = origin;
 
     if (origin) utilityLayers.setZone(zone, origin);
+    surfaceLayers.setZone(zone, origin);
     fitCamera();
     hideLoading();
     renderModelList();
@@ -1074,6 +1095,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
         }
       });
     });
+    modelListEl.appendChild(surfaceLayers.panel);
   }
 
   function updateStats() {
@@ -1167,6 +1189,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
     zones.forEach(z => z.models.forEach(m => {
       if (m.mesh) { box.expandByObject(m.mesh); hasAny = true; }
     }));
+    hasAny = surfaceLayers.expandBounds(box) || hasAny;
     if (!hasAny) return;
 
     const center = new THREE.Vector3();
@@ -1483,6 +1506,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   });
 
   document.getElementById('btn-show-all').addEventListener('click', () => {
+    surfaceLayers.setAllVisible(true);
     zones.forEach(z => z.models.forEach(m => {
       m.visible = true;
       if (m.mesh) m.mesh.visible = true;
@@ -1491,6 +1515,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
   });
 
   document.getElementById('btn-hide-all').addEventListener('click', () => {
+    surfaceLayers.setAllVisible(false);
     zones.forEach(z => z.models.forEach(m => {
       m.visible = false;
       if (m.mesh) m.mesh.visible = false;

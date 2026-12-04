@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v12';
+const CACHE = 'visor-mina-v13';
 
 const PRECACHE = [
   './',
@@ -7,6 +7,8 @@ const PRECACHE = [
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=10',
+  './surface-layers.js?v=13',
+  './surface-worker.js?v=13',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js',
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js',
