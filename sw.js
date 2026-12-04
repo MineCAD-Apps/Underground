@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v11';
+const CACHE = 'visor-mina-v12';
 
 const PRECACHE = [
   './',

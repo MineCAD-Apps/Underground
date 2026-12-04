@@ -803,6 +803,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
           expanded: {},
           models: modelNames.map(({ name: mn, category }) => ({
             name: mn,
+            displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.stl$/i, ''),
             category,
             path: path + mn,
             color: category === 'proyectos' ? 0xffa047 : nextColor(),
@@ -1016,7 +1017,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
         // Name
         const name = document.createElement('div');
         name.className = 'model-name';
-        name.textContent = model.name.replace('.stl', '');
+        name.textContent = model.displayName;
         el.appendChild(name);
 
         // Status
@@ -1551,7 +1552,7 @@ import { createUtilityLayers } from './utility-layers.js?v=10';
       if (!el) {
         el = document.createElement('div');
         el.className = 'model-label';
-        el.textContent = model.name.replace(/\.stl$/i, '');
+        el.textContent = model.displayName;
         labelsOverlay.appendChild(el);
         _labelMap.set(model, el);
       }
