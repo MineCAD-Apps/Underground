@@ -716,18 +716,11 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
   function applyModelStyle(model) {
     if (!model.mesh) return;
     const material = model.mesh.material;
-    material.color.setHex(networkView ? 0x248bd1 : model.color);
+    const contextStyle = networkView || model.category === 'proyectos';
+    material.color.setHex(contextStyle ? 0x248bd1 : model.color);
     material.opacity = networkView ? 0.18 : model.opacity;
-    material.depthWrite = !networkView;
-    if (!model.projectWire && model.category === 'proyectos') {
-      model.projectWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
-        color: 0xffc178, wireframe: true, transparent: true, opacity: 0.18, depthWrite: false
-      }));
-      model.projectWire.raycast = () => {};
-      model.mesh.add(model.projectWire);
-    }
-    if (model.projectWire) model.projectWire.visible = !networkView;
-    if (!model.networkWire && networkView) {
+    material.depthWrite = !contextStyle;
+    if (!model.networkWire && contextStyle) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
         color: 0x53b9ff, wireframe: true, transparent: true, opacity: 0.12,
         depthWrite: false, side: THREE.DoubleSide
@@ -735,7 +728,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
       model.networkWire.raycast = () => {};
       model.mesh.add(model.networkWire);
     }
-    if (model.networkWire) model.networkWire.visible = networkView;
+    if (model.networkWire) model.networkWire.visible = contextStyle;
   }
 
   function setNetworkView(enabled) {
@@ -820,10 +813,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
             displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.stl$/i, ''),
             category,
             path: path + mn,
-            color: category === 'proyectos' ? 0xffa047 : nextColor(),
+            color: category === 'proyectos' ? 0x248bd1 : nextColor(),
             mesh: null,
             visible: true,
-            opacity: category === 'proyectos' ? 0.55 : 1.0,
+            opacity: category === 'proyectos' ? 0.18 : 1.0,
             status: 'pending',
           }))
         });
@@ -874,7 +867,6 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     zones.forEach(z => z.models.forEach(m => {
       if (m.mesh) {
         sceneGroup.remove(m.mesh);
-        if (m.projectWire) { m.projectWire.material.dispose(); m.projectWire = null; }
         if (m.networkWire) { m.networkWire.material.dispose(); m.networkWire = null; }
         m.mesh.geometry.dispose();
         m.mesh.material.dispose();
