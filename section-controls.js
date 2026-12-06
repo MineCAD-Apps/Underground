@@ -14,7 +14,13 @@ export function buildSectionPlanes(THREE, { mode, azimuth, point, front, back },
   return planes;
 }
 
-export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick) {
+export function moveSectionPoint(mode, azimuth, point, distance) {
+  if (mode === 'bank') return [point[0], point[1], point[2] + distance];
+  const angle = azimuth * Math.PI / 180;
+  return [point[0] + Math.cos(angle) * distance, point[1] - Math.sin(angle) * distance, point[2]];
+}
+
+export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick, onMove = () => {}) {
   const root = document.getElementById('section-controls');
   const field = name => document.getElementById('section-' + name);
   let origin = null;
@@ -37,6 +43,13 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     field('pick').classList.toggle('active', picking);
     field('pick').setAttribute('aria-pressed', String(picking));
     field('align').disabled = !origin || state.mode === 'off';
+    for (const direction of ['previous', 'next']) {
+      field(direction).disabled = !origin || state.mode === 'off' || picking;
+    }
+    field('previous').textContent = bank ? '↓ Bajar' : '− Retroceder';
+    field('next').textContent = bank ? '↑ Subir' : '+ Avanzar';
+    field('move-help').textContent = bank ? 'Desplaza la cota Z sin cambiar el espesor del banco.'
+      : 'Desplaza perpendicularmente la sección hacia el lado + o −, conservando su azimuth.';
     field('status').textContent = picking ? 'Toca o haz clic sobre la mina para ubicar la sección.'
       : !origin ? 'Esperando la geometría de la mina.'
       : state.mode === 'off' ? 'Secciones desactivadas.'
@@ -79,6 +92,19 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     onPick(picking);
     refresh();
   });
+  for (const [name, sign] of [['previous', -1], ['next', 1]]) {
+    field(name).addEventListener('click', () => {
+      const step = field('step');
+      const valid = step.value.trim() !== '' && Number.isFinite(step.valueAsNumber) && step.valueAsNumber > 0;
+      step.setAttribute('aria-invalid', String(!valid));
+      if (!valid || !origin || state.mode === 'off' || picking) return;
+      const oldPoint = new THREE.Vector3(...state.point).applyMatrix4(cadToScene);
+      state.point = moveSectionPoint(state.mode, state.azimuth, state.point, sign * step.valueAsNumber);
+      ['x', 'y', 'z'].forEach((axis, index) => { field(axis).value = state.point[index].toFixed(3); });
+      onMove(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(oldPoint));
+      refresh();
+    });
+  }
   field('align').addEventListener('click', () => {
     stopPicking();
     refresh();
@@ -97,6 +123,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   refresh();
   return {
     update, containsWorld,
+    get contourPlanes() { return picking || !field('highlight').checked ? [] : localPlanes; },
     get picking() { return picking; },
     setZone(nextOrigin) {
       stopPicking();

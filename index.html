@@ -645,6 +645,15 @@
           <label class="section-field">Distancia (m)<input id="section-back-distance" type="number" min="0" step="any" value="10" /></label>
         </div>
         <button id="section-align" type="button" class="ctrl-btn">Ver sección de frente</button>
+        <label class="section-field">Paso de desplazamiento (m)
+          <input id="section-step" type="number" min="0.001" step="any" value="1" />
+        </label>
+        <div class="ctrl-row">
+          <button id="section-previous" type="button" class="ctrl-btn">− Retroceder</button>
+          <button id="section-next" type="button" class="ctrl-btn">+ Avanzar</button>
+        </div>
+        <p id="section-move-help" class="section-help"></p>
+        <label><input id="section-highlight" type="checkbox" checked /> Resaltar contornos del corte</label>
       </div>
       <p id="section-status" class="section-help" role="status"></p>
     </section>
@@ -657,7 +666,8 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
-import { createSectionControls } from './section-controls.js?v=19';
+import { createSectionControls } from './section-controls.js?v=20';
+import { createSectionContours } from './section-contours.js?v=20';
 import { createSurfaceLayers } from './surface-layers.js?v=15';
 
 (function () {
@@ -740,6 +750,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
   const cadUp = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene);
   const sectionViewNormal = new THREE.Vector3();
   const sectionViewUp = new THREE.Vector3();
+  const sectionContours = createSectionContours(THREE, renderer, sceneGroup);
   const sectionControls = createSectionControls(THREE, renderer, sceneGroup, cadToScene, (point, normal, bank) => {
     cancelHold();
     rotX = 0; rotY = 0;
@@ -760,6 +771,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
       document.getElementById('tools-panel').classList.remove('open');
       document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'false');
     }
+  }, localDelta => {
+    if (viewMode !== 'seccion') return;
+    const worldDelta = localDelta.clone().applyEuler(sceneGroup.rotation);
+    panX += worldDelta.x; panY += worldDelta.y; panZ += worldDelta.z;
   });
   const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView, sectionControls.containsWorld);
   const surfaceLayers = createSurfaceLayers(THREE, sceneGroup, cadToScene, origin => {
@@ -1772,6 +1787,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     }
 
     sceneGroup.updateMatrixWorld(true);
+    sectionContours.render(getActiveCamera(), zones[activeZoneIdx]?.models || [], sectionControls.contourPlanes);
     const showPivot = performance.now() < pivotMarkerUntil;
     pivotMarker.hidden = !showPivot;
     if (showPivot) {

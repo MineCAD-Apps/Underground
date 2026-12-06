@@ -28,3 +28,20 @@ Ejemplo de formato:
 models.json puede incluir "superficie": "superficie.json". El visor
 también busca ese nombre por defecto. Para añadir únicamente curvas a una
 mina que ya tiene modelos, sube el archivo superficie.json a su carpeta.
+
+## Secciones
+
+El panel derecho permite crear secciones transversales por azimuth y punto,
+o bancos por elevación Z en las coordenadas originales de AutoCAD. Los
+límites frontal/posterior (superior/inferior en banco) son independientes.
+
+«Resaltar contornos del corte» dibuja la intersección de cada sólido con
+los límites activos, con su propio color y un grosor de 2.5 píxeles. Se
+mantiene visible incluso con espesores pequeños o nulos. El resaltado se
+puede desactivar y respeta la visibilidad de los sólidos.
+
+El paso de desplazamiento se indica en metros. En transversal, Avanzar
+mueve el plano hacia la derecha del azimuth y Retroceder hacia la izquierda,
+conservando planos paralelos y el mismo espesor. En banco, Subir/Bajar cambia
+la cota Z. La geometría de los contornos se recalcula al cambiar el corte
+o los sólidos visibles, y acompaña los giros del modelo sin recalcularse.

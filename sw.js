@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v19-secciones';
+const CACHE = 'visor-mina-v20-contornos';
 
 const PRECACHE = [
   './',
@@ -7,7 +7,8 @@ const PRECACHE = [
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=19',
-  './section-controls.js?v=19',
+  './section-controls.js?v=20',
+  './section-contours.js?v=20',
   './surface-layers.js?v=15',
   './surface-worker.js?v=13',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
