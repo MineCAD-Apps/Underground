@@ -492,6 +492,7 @@
     .section-help { font-size: 11px; line-height: 1.5; margin: 6px 0; color: #9baabc; }
     .section-limit { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
     #section-controls .ctrl-btn { width: 100%; }
+    #section-previous, #section-next { touch-action: none; -webkit-touch-callout: none; }
     @media (max-width: 1000px) {
       #btn-tools-toggle { display: flex !important; }
       #tools-panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(280px, 85vw); transform: translateX(110%); transition: transform .2s; box-shadow: -4px 0 20px #0008; }
@@ -649,9 +650,10 @@
           <input id="section-step" type="number" min="0.001" step="any" value="1" />
         </label>
         <div class="ctrl-row">
-          <button id="section-previous" type="button" class="ctrl-btn">− Retroceder</button>
-          <button id="section-next" type="button" class="ctrl-btn">+ Avanzar</button>
+          <button id="section-previous" type="button" class="ctrl-btn" title="Mantén pulsado para repetir">− Retroceder</button>
+          <button id="section-next" type="button" class="ctrl-btn" title="Mantén pulsado para repetir">+ Avanzar</button>
         </div>
+        <p class="section-help">Mantén pulsado para avanzar continuamente.</p>
         <p id="section-move-help" class="section-help"></p>
         <label><input id="section-highlight" type="checkbox" checked /> Resaltar contornos del corte</label>
       </div>
@@ -666,7 +668,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
-import { createSectionControls } from './section-controls.js?v=20';
+import { createSectionControls } from './section-controls.js?v=23';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
 

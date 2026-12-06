@@ -20,6 +20,48 @@ export function moveSectionPoint(mode, azimuth, point, distance) {
   return [point[0] + Math.cos(angle) * distance, point[1] - Math.sin(angle) * distance, point[2]];
 }
 
+// Recursive timeouts avoid queued steps if contour rebuilding takes longer than a tick.
+export function bindSectionRepeat(button, move, onStart = () => {}) {
+  let timer = null;
+  let pointer = null;
+  function stop() {
+    clearTimeout(timer);
+    timer = null;
+    pointer = null;
+  }
+  function repeat() {
+    if (pointer === null || button.disabled || document.hidden || move() === false) {
+      stop();
+      return;
+    }
+    timer = setTimeout(repeat, 100);
+  }
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.isPrimary === false || button.disabled) return;
+    event.preventDefault();
+    onStart();
+    stop();
+    pointer = event.pointerId;
+    button.focus({ preventScroll: true });
+    button.setPointerCapture(event.pointerId);
+    if (move() === false) { stop(); return; }
+    timer = setTimeout(repeat, 350);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'pointerleave']) {
+    button.addEventListener(type, stop);
+  }
+  // Pointer presses already performed their first step. Preserve keyboard/AT activation.
+  button.addEventListener('click', event => {
+    if (event.detail === 0 && !button.disabled) { onStart(); move(); }
+  });
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+  window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', stop);
+  return stop;
+}
+
 export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick, onMove = () => {}) {
   const root = document.getElementById('section-controls');
   const field = name => document.getElementById('section-' + name);
@@ -27,6 +69,8 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   let picking = false;
   let localPlanes = [];
   let worldPlanes = [];
+  const movementStops = [];
+  const stopMovement = () => movementStops.forEach(stop => stop());
   const state = { mode: 'off', azimuth: 90, point: [0, 0, 0],
     front: { enabled: true, distance: 10 }, back: { enabled: true, distance: 10 } };
 
@@ -65,6 +109,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   }
 
   root.addEventListener('input', event => {
+    stopMovement();
     const input = event.target;
     if (input.matches('input[type="number"]')) {
       const valid = input.value.trim() !== '' && Number.isFinite(input.valueAsNumber) && input.validity.valid;
@@ -83,27 +128,30 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     refresh();
   });
   field('mode').addEventListener('change', () => {
+    stopMovement();
     stopPicking();
     state.mode = field('mode').value;
     refresh();
   });
   field('pick').addEventListener('click', () => {
+    stopMovement();
     picking = !picking;
     onPick(picking);
     refresh();
   });
   for (const [name, sign] of [['previous', -1], ['next', 1]]) {
-    field(name).addEventListener('click', () => {
+    movementStops.push(bindSectionRepeat(field(name), () => {
       const step = field('step');
       const valid = step.value.trim() !== '' && Number.isFinite(step.valueAsNumber) && step.valueAsNumber > 0;
       step.setAttribute('aria-invalid', String(!valid));
-      if (!valid || !origin || state.mode === 'off' || picking) return;
+      if (!valid || !origin || state.mode === 'off' || picking) return false;
       const oldPoint = new THREE.Vector3(...state.point).applyMatrix4(cadToScene);
       state.point = moveSectionPoint(state.mode, state.azimuth, state.point, sign * step.valueAsNumber);
       ['x', 'y', 'z'].forEach((axis, index) => { field(axis).value = state.point[index].toFixed(3); });
       onMove(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(oldPoint));
       refresh();
-    });
+      return true;
+    }, stopMovement));
   }
   field('align').addEventListener('click', () => {
     stopPicking();
@@ -126,6 +174,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     get contourPlanes() { return picking || !field('highlight').checked ? [] : localPlanes; },
     get picking() { return picking; },
     setZone(nextOrigin) {
+      stopMovement();
       stopPicking();
       origin = nextOrigin?.clone() || null;
       state.mode = 'off';

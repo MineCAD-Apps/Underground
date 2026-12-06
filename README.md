@@ -45,3 +45,7 @@ mueve el plano hacia la derecha del azimuth y Retroceder hacia la izquierda,
 conservando planos paralelos y el mismo espesor. En banco, Subir/Bajar cambia
 la cota Z. La geometría de los contornos se recalcula al cambiar el corte
 o los sólidos visibles, y acompaña los giros del modelo sin recalcularse.
+
+Mantener presionado Avanzar/Retroceder o Subir/Bajar repite el paso cada
+100 ms, tras una espera inicial de 350 ms. Al soltar, cancelar el gesto,
+cambiar de sección o salir de la ventana se detiene el movimiento.

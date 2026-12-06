@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v22-contornos-finos';
+const CACHE = 'visor-mina-v23-avance-continuo';
 
 const PRECACHE = [
   './',
@@ -7,7 +7,7 @@ const PRECACHE = [
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=19',
-  './section-controls.js?v=20',
+  './section-controls.js?v=23',
   './section-contours.js?v=22',
   './surface-layers.js?v=21',
   './surface-worker.js?v=13',
