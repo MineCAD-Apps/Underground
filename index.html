@@ -610,12 +610,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
      PALETTE — one color per model, cycling
   ═══════════════════════════════════════════════ */
   const PALETTE = [
-    0x4a9eca, 0xf4a261, 0x2ec4b6, 0xe9c46a,
-    0x9b5de5, 0xf72585, 0x06d6a0, 0xffd166,
-    0x118ab2, 0xef476f, 0x26c485, 0xff6b6b,
-    0x48cae4, 0xfb8500, 0x80ffdb, 0xffb703,
-    0xc77dff, 0xff4d6d, 0x52b788, 0xffc8a2,
-    0x0096c7, 0xd62828, 0x57cc99, 0xe76f51,
+    0xf4a261, 0xe9c46a, 0x8bc34a, 0xffd166,
+    0xc7d36f, 0xfb8500, 0xa3b18a, 0xffb703,
+    0xd4a373, 0xb7c96c, 0x6b8e23, 0xffc8a2,
+    0x9a7b4f, 0xe4b363, 0x9fc56f, 0xc2a878,
   ];
   let paletteIdx = 0;
   function nextColor() { return PALETTE[paletteIdx++ % PALETTE.length]; }
@@ -717,12 +715,14 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     if (!model.mesh) return;
     const material = model.mesh.material;
     const contextStyle = networkView || model.category === 'proyectos';
-    material.color.setHex(contextStyle ? 0x248bd1 : model.color);
+    const displayColor = networkView && model.category === 'topografia' ? 0xb8b2a8 : model.color;
+    material.color.setHex(displayColor);
     material.opacity = networkView ? 0.18 : model.opacity;
     material.depthWrite = !contextStyle;
     if (!model.networkWire && contextStyle) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
-        color: 0x53b9ff, wireframe: true, transparent: true, opacity: 0.12,
+        color: model.category === 'proyectos' ? 0x53b9ff : model.category === 'geologia' ? 0xff7a70 : 0xd7d0c5,
+        wireframe: true, transparent: true, opacity: 0.12,
         depthWrite: false, side: THREE.DoubleSide
       }));
       model.networkWire.raycast = () => {};
@@ -813,7 +813,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
             displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.stl$/i, ''),
             category,
             path: path + mn,
-            color: category === 'proyectos' ? 0x248bd1 : nextColor(),
+            color: category === 'proyectos' ? 0x248bd1 : category === 'geologia' ? 0xff3b30 : nextColor(),
             mesh: null,
             visible: true,
             opacity: category === 'proyectos' ? 0.18 : 1.0,
