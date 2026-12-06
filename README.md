@@ -36,7 +36,7 @@ o bancos por elevación Z en las coordenadas originales de AutoCAD. Los
 límites frontal/posterior (superior/inferior en banco) son independientes.
 
 «Resaltar contornos del corte» dibuja la intersección de cada sólido con
-los límites activos, con su propio color y un grosor de 2.5 píxeles. Se
+los límites activos, con su propio color y un grosor de 1 píxel. Se
 mantiene visible incluso con espesores pequeños o nulos. El resaltado se
 puede desactivar y respeta la visibilidad de los sólidos.
 

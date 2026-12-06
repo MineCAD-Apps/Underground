@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v21-colores-categoria';
+const CACHE = 'visor-mina-v22-contornos-finos';
 
 const PRECACHE = [
   './',
@@ -8,7 +8,7 @@ const PRECACHE = [
   './zones.json',
   './utility-layers.js?v=19',
   './section-controls.js?v=20',
-  './section-contours.js?v=21',
+  './section-contours.js?v=22',
   './surface-layers.js?v=21',
   './surface-worker.js?v=13',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',

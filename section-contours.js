@@ -69,7 +69,7 @@ export function createSectionContours(THREE, renderer, sceneGroup) {
             for (let n = 0; n < cut.length; n++) positions.push(cut[n]);
           }
           if (!positions.length) continue;
-          const material = new THREE.LineMaterial({ color: model.mesh.material.color.getHex(), linewidth: 2.5,
+          const material = new THREE.LineMaterial({ color: model.mesh.material.color.getHex(), linewidth: 1,
             depthTest: false, depthWrite: false, transparent: false, opacity: 1 });
           const line = new THREE.LineSegments2(new THREE.LineSegmentsGeometry().setPositions(positions), material);
           line.frustumCulled = false;
