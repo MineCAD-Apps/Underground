@@ -79,7 +79,7 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(layer.positions, 3));
       const material = new THREE.LineBasicMaterial({
-        color: 0x9ab797, transparent: true, opacity: 0.8, depthWrite: false
+        color: 0xb08050, transparent: true, opacity: 0.8, depthWrite: false
       });
       layer.line = new THREE.LineSegments(geometry, material);
       layer.line.visible = layer.visible;

@@ -55,7 +55,7 @@ export function createSectionContours(THREE, renderer, sceneGroup) {
     render(camera, models, planes) {
       const visible = models.filter(m => m.mesh && m.visible && m.mesh.visible && m.opacity !== 0);
       const key = planes.map(p => p.normal.toArray().join(',') + ':' + p.constant).join('|') + ';' +
-        visible.map(m => m.mesh.uuid + ':' + m.color).join('|');
+        visible.map(m => m.mesh.uuid + ':' + m.mesh.material.color.getHex()).join('|');
       if (key !== lastKey) {
         lastKey = key;
         clear();
@@ -69,7 +69,7 @@ export function createSectionContours(THREE, renderer, sceneGroup) {
             for (let n = 0; n < cut.length; n++) positions.push(cut[n]);
           }
           if (!positions.length) continue;
-          const material = new THREE.LineMaterial({ color: model.color, linewidth: 2.5,
+          const material = new THREE.LineMaterial({ color: model.mesh.material.color.getHex(), linewidth: 2.5,
             depthTest: false, depthWrite: false, transparent: false, opacity: 1 });
           const line = new THREE.LineSegments2(new THREE.LineSegmentsGeometry().setPositions(positions), material);
           line.frustumCulled = false;

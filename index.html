@@ -667,23 +667,16 @@
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
 import { createSectionControls } from './section-controls.js?v=20';
-import { createSectionContours } from './section-contours.js?v=20';
-import { createSurfaceLayers } from './surface-layers.js?v=15';
+import { createSectionContours } from './section-contours.js?v=21';
+import { createSurfaceLayers } from './surface-layers.js?v=21';
 
 (function () {
   'use strict';
 
   /* ═══════════════════════════════════════════════
-     PALETTE — one color per model, cycling
+     CATEGORY COLORS
   ═══════════════════════════════════════════════ */
-  const PALETTE = [
-    0xf4a261, 0xe9c46a, 0x8bc34a, 0xffd166,
-    0xc7d36f, 0xfb8500, 0xa3b18a, 0xffb703,
-    0xd4a373, 0xb7c96c, 0x6b8e23, 0xffc8a2,
-    0x9a7b4f, 0xe4b363, 0x9fc56f, 0xc2a878,
-  ];
-  let paletteIdx = 0;
-  function nextColor() { return PALETTE[paletteIdx++ % PALETTE.length]; }
+  const CATEGORY_COLORS = { topografia: 0x62bb46, proyectos: 0x248bd1, geologia: 0xff3b30 };
 
   /* ═══════════════════════════════════════════════
      DOM refs
@@ -811,13 +804,13 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     if (!model.mesh) return;
     const material = model.mesh.material;
     const contextStyle = networkView || model.category === 'proyectos';
-    const displayColor = networkView && model.category === 'topografia' ? 0xb8b2a8 : model.color;
+    const displayColor = networkView && model.category === 'topografia' ? CATEGORY_COLORS.proyectos : model.color;
     material.color.setHex(displayColor);
     material.opacity = networkView ? 0.18 : model.opacity;
     material.depthWrite = !contextStyle;
     if (!model.networkWire && contextStyle) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
-        color: model.category === 'proyectos' ? 0x53b9ff : model.category === 'geologia' ? 0xff7a70 : 0xd7d0c5,
+        color: model.category === 'geologia' ? 0xff7a70 : 0x53b9ff,
         wireframe: true, transparent: true, opacity: 0.12,
         depthWrite: false, side: THREE.DoubleSide
       }));
@@ -909,7 +902,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
             displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.stl$/i, ''),
             category,
             path: path + mn,
-            color: category === 'proyectos' ? 0x248bd1 : category === 'geologia' ? 0xff3b30 : nextColor(),
+            color: CATEGORY_COLORS[category] ?? CATEGORY_COLORS.topografia,
             mesh: null,
             visible: true,
             opacity: category === 'proyectos' ? 0.18 : 1.0,
