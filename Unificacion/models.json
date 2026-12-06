@@ -6,32 +6,32 @@
     "Obras_3d_Morena.stl",
     "Nivel 1770 Frente 150.stl",
     "Rampa Positiva Rebaje 150.stl",
-    "seccion-transversal.stl",
     "Contrapozo 1780-310 y 315.stl",
-    "Rebaje 1840.stl",
-    "Rebaje 1820.stl",
     "Frentes N-1800.stl",
     "Nivel 1800.stl",
-    "0.stl",
     "Rampa 212 SE 1830.stl",
     "Minado N-1795.stl",
-    "Nivel 1780 Frente 250.stl",
-    "Proyecci\u00f3n veta.stl",
     "Subnivel-1895.stl",
     "Subnivel-1870.stl",
-    "Rampa General.stl",
     "Rampa de 1830 a 1805.stl",
     "contrapozo.stl",
     "Contrazpozo 1780-260.stl",
-    "Contrapozo 1780-280.stl"
+    "Contrapozo 1780-280.stl",
+    "Rebaje 1840.stl",
+    "Rebaje 1820.stl",
+    "Nivel 1780 Frente 250.stl",
+    "Rampa General.stl"
   ],
   "geologia": [
+    "Geo_Proyecci\u00f3n veta.stl"
   ],
   "proyectos": [
     "Proy_Frente 1770 a Tiro La Morena.stl",
     "Proy_By-Pass 1845-326.stl",
     "proy_rampa sur.stl",
     "Proy_Rpa Negativa.stl",
+    "Proy_Barreno cable el\u00e9ctrico.stl",
+    "Proy_Subnivel contrapozos 250.stl",
     "Proy_Ventilaci\u00f3n.stl"
   ],
   "superficie": "superficie.json"
