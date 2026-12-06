@@ -170,6 +170,7 @@
 
     .model-category { border-bottom: 1px solid var(--border); }
     .model-category > summary { padding: 11px 12px; cursor: pointer; font-size: 13px; color: var(--text); }
+    .category-toggle { float: right; margin: 0 0 0 6px; padding: 3px 6px; font-size: 10px; }
     .category-empty { padding: 4px 16px 12px; color: var(--text); font-size: 12px; }
     /* Model list */
     #model-list {
@@ -600,7 +601,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=10';
-import { createSurfaceLayers } from './surface-layers.js?v=13';
+import { createSurfaceLayers } from './surface-layers.js?v=15';
 
 (function () {
   'use strict';
@@ -1006,6 +1007,24 @@ import { createSurfaceLayers } from './surface-layers.js?v=13';
       section.open = Boolean(zone.expanded[category.key]);
       const summary = document.createElement('summary');
       summary.textContent = category.label + ' (' + models.length + ')';
+      const toggleAll = document.createElement('button');
+      toggleAll.type = 'button';
+      toggleAll.className = 'ctrl-btn category-toggle';
+      const anyVisible = models.some(model => model.visible);
+      toggleAll.textContent = anyVisible ? 'Apagar todo' : 'Encender todo';
+      toggleAll.disabled = models.length === 0;
+      toggleAll.setAttribute('aria-label', toggleAll.textContent + ' en ' + category.label);
+      toggleAll.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        models.forEach(model => {
+          model.visible = !anyVisible;
+          if (model.mesh) model.mesh.visible = model.visible;
+        });
+        updateStats();
+        renderModelList();
+      });
+      summary.appendChild(toggleAll);
       section.appendChild(summary);
       section.addEventListener('toggle', () => {
         if (section.isConnected) zone.expanded[category.key] = section.open;

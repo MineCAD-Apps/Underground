@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v14-unificacion-20261205';
+const CACHE = 'visor-mina-v15-categorias';
 
 const PRECACHE = [
   './',
@@ -7,7 +7,7 @@ const PRECACHE = [
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=10',
-  './surface-layers.js?v=13',
+  './surface-layers.js?v=15',
   './surface-worker.js?v=13',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
   'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js',

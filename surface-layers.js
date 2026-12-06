@@ -5,7 +5,12 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
   const panel = document.createElement('details');
   panel.className = 'model-category';
   const summary = document.createElement('summary');
-  summary.textContent = 'Superficie';
+  const title = document.createElement('span');
+  title.textContent = 'Superficie';
+  const toggleAll = document.createElement('button');
+  toggleAll.type = 'button';
+  toggleAll.className = 'ctrl-btn category-toggle';
+  summary.append(title, toggleAll);
   const content = document.createElement('div');
   panel.append(summary, content);
   let active = null;
@@ -23,6 +28,10 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
   function render() {
     content.replaceChildren();
     const state = active?.state;
+    const anyVisible = state?.layers ? state.layers.some(layer => layer.visible) : Boolean(state?.loading && state.show);
+    toggleAll.textContent = anyVisible ? 'Apagar todo' : 'Encender todo';
+    toggleAll.disabled = !active || state?.layers?.length === 0;
+    toggleAll.setAttribute('aria-label', toggleAll.textContent + ' en Superficie');
     if (!state?.layers) {
       const message = document.createElement('p');
       message.className = 'category-empty';
@@ -39,7 +48,7 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
       }
       return;
     }
-    summary.textContent = 'Superficie (' + state.layers.length + ')';
+    title.textContent = 'Superficie (' + state.layers.length + ')';
     if (!state.layers.length) {
       const message = document.createElement('p');
       message.className = 'category-empty';
@@ -141,6 +150,26 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
     if (panel.open) load();
   });
 
+  function setAllVisible(visible) {
+    if (!active) return;
+    active.state.show = visible;
+    for (const layer of active.state.layers || []) {
+      layer.visible = visible;
+      layer.line.visible = visible;
+    }
+    render();
+  }
+
+  toggleAll.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!active) return;
+    const state = active.state;
+    const anyVisible = state.layers ? state.layers.some(layer => layer.visible) : Boolean(state.loading && state.show);
+    setAllVisible(!anyVisible);
+    if (!anyVisible) load();
+  });
+
   return {
     panel,
     setZone(zone, origin) {
@@ -152,7 +181,7 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
       if (zone && !states.has(zone)) states.set(zone, { open: false, show: true, layers: null });
       active = zone ? { zone, origin, state: states.get(zone) } : null;
       panel.open = Boolean(active?.state.open);
-      summary.textContent = 'Superficie';
+      title.textContent = 'Superficie';
       if (active?.state.layers) build();
       else render();
       if (panel.open) load();
@@ -167,14 +196,6 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
       }
       return expanded;
     },
-    setAllVisible(visible) {
-      if (!active) return;
-      active.state.show = visible;
-      for (const layer of active.state.layers || []) {
-        layer.visible = visible;
-        layer.line.visible = visible;
-      }
-      render();
-    }
+    setAllVisible
   };
 }
