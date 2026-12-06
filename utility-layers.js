@@ -40,7 +40,7 @@ export function parseUtilityNetwork(text) {
   return { polylines, etiquetas };
 }
 
-export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityChange = () => {}) {
+export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityChange = () => {}, isPointVisible = () => true) {
   const zoneStates = new WeakMap();
   const wideLines = THREE.LineSegments2 && THREE.LineSegmentsGeometry && THREE.LineMaterial;
   let active = null;
@@ -218,8 +218,10 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
         element.style.zIndex = String(rank--);
         element.style.transformOrigin = horizontal + '% ' + vertical + '%';
         element.style.transform = 'translate(-' + horizontal + '%, -' + vertical + '%) scale(' + labelScale + ')';
-        worldPoint.copy(position).applyMatrix4(sceneGroup.matrixWorld).project(camera);
-        element.hidden = !visible || worldPoint.z < -1 || worldPoint.z > 1 ||
+        worldPoint.copy(position).applyMatrix4(sceneGroup.matrixWorld);
+        const clipped = !isPointVisible(worldPoint);
+        worldPoint.project(camera);
+        element.hidden = clipped || !visible || worldPoint.z < -1 || worldPoint.z > 1 ||
           Math.abs(worldPoint.x) > 1 || Math.abs(worldPoint.y) > 1;
         element.style.display = element.hidden ? 'none' : 'block';
         if (element.hidden) continue;

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v18-unificacion';
+const CACHE = 'visor-mina-v19-secciones';
 
 const PRECACHE = [
   './',
@@ -6,7 +6,8 @@ const PRECACHE = [
   './logo-minecad.png',
   './manifest.json',
   './zones.json',
-  './utility-layers.js?v=10',
+  './utility-layers.js?v=19',
+  './section-controls.js?v=19',
   './surface-layers.js?v=15',
   './surface-worker.js?v=13',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',

@@ -479,6 +479,24 @@
     ::-webkit-scrollbar { width: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    #canvas-container { min-width: 0; }
+    #tools-panel { width: 252px; flex-shrink: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--border); z-index: 15; }
+    #btn-tools-toggle { display: none !important; }
+    #section-controls { padding: 0 10px 12px; border-top: 1px solid var(--border); font-size: 12px; }
+    #section-controls .sidebar-section { padding-left: 0; margin-bottom: 8px; }
+    #section-controls [hidden] { display: none !important; }
+    .section-field { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; flex: 1; min-width: 0; }
+    .section-field input, .section-field select { width: 100%; min-width: 0; padding: 7px; border: 1px solid var(--border); border-radius: 4px; color: var(--text); background: var(--bg); font: inherit; user-select: text; }
+    .section-field input[aria-invalid="true"] { border-color: var(--danger); }
+    .section-field input:disabled { opacity: .4; }
+    .section-help { font-size: 11px; line-height: 1.5; margin: 6px 0; color: #9baabc; }
+    .section-limit { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+    #section-controls .ctrl-btn { width: 100%; }
+    @media (max-width: 1000px) {
+      #btn-tools-toggle { display: flex !important; }
+      #tools-panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(280px, 85vw); transform: translateX(110%); transition: transform .2s; box-shadow: -4px 0 20px #0008; }
+      #tools-panel.open { transform: translateX(0); }
+    }
   </style>
 </head>
 <body>
@@ -496,6 +514,7 @@
   </a>
   <div class="sep"></div>
   <div id="zone-label">—</div>
+  <button class="top-btn" id="btn-tools-toggle" title="Herramientas" aria-label="Abrir herramientas" aria-expanded="false">⚙</button>
   <button class="top-btn" id="btn-fullscreen" title="Pantalla completa">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -513,7 +532,23 @@
 
     <div class="sidebar-section">Capas de la mina</div>
     <div id="model-list"></div>
-
+  </div>
+  <!-- CANVAS -->
+  <div id="canvas-container">
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <div id="loading-text">Inicializando...</div>
+      <div id="loading-sub"></div>
+    </div>
+    <div id="stats-badge">
+      modelos: <span id="stat-models">0</span> &nbsp;|&nbsp;
+      triángulos: <span id="stat-tris">0</span>
+    </div>
+    <div id="hud">Arrastra para girar · Rueda presionada o dos dedos para panear · Mantén pulsado para fijar pivote</div>
+    <div id="labels-overlay"></div>
+  </div>
+  <aside id="tools-panel" aria-label="Herramientas del visor">
+    <div class="sidebar-section">Herramientas</div>
     <div id="network-controls" aria-label="Redes de mina">
       <button class="ctrl-btn network-btn" id="utility-bombeo" type="button" aria-pressed="false">Bombeo</button>
       <button class="ctrl-btn network-btn" id="utility-instalacion-electrica" type="button" aria-pressed="false">Instalación eléctrica</button>
@@ -575,24 +610,45 @@
         <button class="ctrl-btn" id="btn-hide-all">Ocultar todo</button>
       </div>
     </div>
-  </div>
-
-  <!-- CANVAS -->
-  <div id="canvas-container">
-    <div id="loading-overlay">
-      <div class="spinner"></div>
-      <div id="loading-text">Inicializando...</div>
-      <div id="loading-sub"></div>
-    </div>
-
-    <div id="stats-badge">
-      modelos: <span id="stat-models">0</span> &nbsp;|&nbsp;
-      triángulos: <span id="stat-tris">0</span>
-    </div>
-
-    <div id="hud">Arrastra para girar · Rueda presionada o dos dedos para panear · Mantén pulsado para fijar pivote</div>
-    <div id="labels-overlay"></div>
-  </div>
+    <section id="section-controls" aria-label="Secciones de mina">
+      <div class="sidebar-section">Secciones</div>
+      <label class="section-field">Tipo de sección
+        <select id="section-mode">
+          <option value="off">Desactivada</option>
+          <option value="transverse">Transversal</option>
+          <option value="bank">Por cota / banco</option>
+        </select>
+      </label>
+      <div id="section-transverse" hidden>
+        <label class="section-field">Azimuth de la línea (°)
+          <input id="section-azimuth" type="number" value="90" step="any" />
+        </label>
+        <p class="section-help">0° norte · 90° este · sentido horario</p>
+        <button id="section-pick" type="button" class="ctrl-btn" aria-pressed="false">Seleccionar punto en la mina</button>
+        <div class="ctrl-row">
+          <label class="section-field">X (Este)<input id="section-x" type="number" step="any" value="0" /></label>
+          <label class="section-field">Y (Norte)<input id="section-y" type="number" step="any" value="0" /></label>
+        </div>
+      </div>
+      <div id="section-bank" hidden>
+        <label class="section-field">Elevación Z (AutoCAD)
+          <input id="section-z" type="number" step="any" value="0" />
+        </label>
+      </div>
+      <div id="section-limits" hidden>
+        <div class="section-limit">
+          <label><input id="section-front-on" type="checkbox" checked /> <span id="section-front-label">Frontal (lado +)</span></label>
+          <label class="section-field">Distancia (m)<input id="section-front-distance" type="number" min="0" step="any" value="10" /></label>
+        </div>
+        <div class="section-limit">
+          <label><input id="section-back-on" type="checkbox" checked /> <span id="section-back-label">Posterior (lado −)</span></label>
+          <label class="section-field">Distancia (m)<input id="section-back-distance" type="number" min="0" step="any" value="10" /></label>
+        </div>
+        <button id="section-align" type="button" class="ctrl-btn">Ver sección de frente</button>
+      </div>
+      <p id="section-status" class="section-help" role="status"></p>
+    </section>
+  </aside>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -600,7 +656,8 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
 <script type="module">
-import { createUtilityLayers } from './utility-layers.js?v=10';
+import { createUtilityLayers } from './utility-layers.js?v=19';
+import { createSectionControls } from './section-controls.js?v=19';
 import { createSurfaceLayers } from './surface-layers.js?v=15';
 
 (function () {
@@ -681,11 +738,35 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
   const cadEast = new THREE.Vector3(1, 0, 0).transformDirection(cadToScene);
   const cadNorth = new THREE.Vector3(0, 1, 0).transformDirection(cadToScene);
   const cadUp = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene);
-  const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView);
+  const sectionViewNormal = new THREE.Vector3();
+  const sectionViewUp = new THREE.Vector3();
+  const sectionControls = createSectionControls(THREE, renderer, sceneGroup, cadToScene, (point, normal, bank) => {
+    cancelHold();
+    rotX = 0; rotY = 0;
+    pivotLocal.copy(point); pivotWorld.copy(point);
+    panX = point.x; panY = point.y; panZ = point.z;
+    sectionViewNormal.copy(normal);
+    sectionViewUp.copy(bank ? cadNorth : cadUp);
+    viewMode = 'seccion';
+    buildOrthoCamera(); useOrtho = true;
+    document.getElementById('btn-perspective').classList.remove('active');
+    document.getElementById('btn-ortho').classList.add('active');
+    updateViewButtons();
+  }, picking => {
+    container.style.cursor = picking ? 'crosshair' : '';
+    if (picking) {
+      measureOn = false; clearMeasure();
+      document.getElementById('btn-measure').classList.remove('active');
+      document.getElementById('tools-panel').classList.remove('open');
+      document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'false');
+    }
+  });
+  const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView, sectionControls.containsWorld);
   const surfaceLayers = createSurfaceLayers(THREE, sceneGroup, cadToScene, origin => {
     const zone = zones[activeZoneIdx];
     if (!zone.origin) {
       zone.origin = new THREE.Vector3(...origin);
+      sectionControls.setZone(zone.origin);
       utilityLayers.setZone(zone, zone.origin);
     }
     const mode = viewMode;
@@ -891,6 +972,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
 
     cancelHold();
     clearMeasure();
+    sectionControls.setZone(null);
     sceneGroup.position.set(0, 0, 0);
     pivotLocal.set(0, 0, 0);
     pivotWorld.set(0, 0, 0);
@@ -954,6 +1036,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     panX = 0; panY = 0; rotX = 0; rotY = 0; zoom = 1;
     const origin = centerZoneAtOrigin(zone);
     zone.origin = origin;
+    sectionControls.setZone(origin);
 
     if (origin) utilityLayers.setZone(zone, origin);
     surfaceLayers.setZone(zone, origin);
@@ -1297,13 +1380,13 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     if (event.target !== renderer.domElement || ![0, 1].includes(event.button)) return;
     event.preventDefault();
     container.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, button: event.button });
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, button: event.button, startX: event.clientX, startY: event.clientY });
     autoRotate = false;
     sidebar.classList.remove('open');
     heldPivot = false;
     if (pointers.size === 1) {
       gestureMoved = false;
-      if (event.button === 0) startHold(event);
+      if (event.button === 0 && !sectionControls.picking) startHold(event);
     } else {
       cancelHold();
       gestureMoved = true;
@@ -1315,13 +1398,14 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
   container.addEventListener('pointermove', event => {
     const previous = pointers.get(event.pointerId);
     if (!previous) return;
+    if (Math.hypot(event.clientX - previous.startX, event.clientY - previous.startY) > 8) gestureMoved = true;
     const dx = event.clientX - previous.x;
     const dy = event.clientY - previous.y;
     if (holdOrigin && Math.hypot(event.clientX - holdOrigin.x, event.clientY - holdOrigin.y) > 8) {
       gestureMoved = true;
       cancelHold();
     }
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, button: previous.button });
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, button: previous.button, startX: previous.startX, startY: previous.startY });
     if (pointers.size >= 2) {
       const pinch = pinchState();
       if (pinchDistance > 0 && pinch.distance > 0) zoom = Math.max(0.05, Math.min(20, zoom * pinch.distance / pinchDistance));
@@ -1331,12 +1415,22 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     } else if (previous.button === 1) {
       panView(dx, dy);
       gestureMoved = true;
-    } else if (!heldPivot) {
+    } else if (!heldPivot && !sectionControls.picking) {
       rotY += dx * 0.3;
       rotX += dy * 0.3;
     }
   });
   function endPointer(event) {
+    if (event.type === 'pointerup' && event.button === 0 && pointers.size === 1 && !gestureMoved && sectionControls.picking) {
+      const picked = sectionControls.pick(getRaycastPoint(event.clientX, event.clientY));
+      if (picked) {
+        heldPivot = true;
+        if (window.matchMedia('(max-width: 1000px)').matches) {
+          document.getElementById('tools-panel').classList.add('open');
+          document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'true');
+        }
+      }
+    }
     cancelHold();
     pointers.delete(event.pointerId);
     if (pointers.size) gestureMoved = true;
@@ -1474,10 +1568,11 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
     const meshes = [];
     zones.forEach(z => z.models.forEach(m => { if (m.mesh && m.visible) meshes.push(m.mesh); }));
     const hits = _raycaster.intersectObjects(meshes, true);
-    if (!hits.length) return null;
+    const visibleHit = hits.find(hit => sectionControls.containsWorld(hit.point));
+    if (!visibleHit) return null;
     // Return point in sceneGroup local space so it follows rotation
     const inv = new THREE.Matrix4().copy(sceneGroup.matrixWorld).invert();
-    return hits[0].point.clone().applyMatrix4(inv);
+    return visibleHit.point.clone().applyMatrix4(inv);
   }
 
   function registerMeasurePoint(pt) {
@@ -1510,6 +1605,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
   });
 
   document.getElementById('btn-measure').addEventListener('click', function() {
+    if (sectionControls.picking) document.getElementById('section-pick').click();
     measureOn = !measureOn;
     this.classList.toggle('active', measureOn);
     if (!measureOn) clearMeasure();
@@ -1541,7 +1637,15 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
 
   document.getElementById('btn-menu-toggle').addEventListener('click', () => {
     document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('tools-panel').classList.remove('open');
+    document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'false');
   });
+  document.getElementById('btn-tools-toggle').addEventListener('click', function() {
+    const open = document.getElementById('tools-panel').classList.toggle('open');
+    this.setAttribute('aria-expanded', String(open));
+    if (open) sidebar.classList.remove('open');
+  });
+  new ResizeObserver(resize).observe(container);
 
   /* ═══════════════════════════════════════════════
      RENDER LOOP
@@ -1603,7 +1707,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
       const y = (-ndc.y * 0.5 + 0.5) * h;
 
       // Hide if behind camera
-      if (ndc.z > 1) { el.style.display = 'none'; return; }
+      if (!sectionControls.containsWorld(_center) || ndc.z > 1) { el.style.display = 'none'; return; }
       el.style.display = '';
       el.style.left = x + 'px';
       el.style.top  = y + 'px';
@@ -1627,7 +1731,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
 
     const d = baseDist / zoom;
     camera.up.copy(cadUp);
-    if (viewMode === 'planta') {
+    if (viewMode === 'seccion') {
+      camera.up.copy(sectionViewUp);
+      camera.position.set(panX, panY, panZ).addScaledVector(sectionViewNormal, d);
+    } else if (viewMode === 'planta') {
       camera.up.copy(cadNorth);
       camera.position.set(panX, panY, panZ).addScaledVector(cadUp, d);
     } else if (viewMode === 'longitudinal') {
@@ -1654,10 +1761,12 @@ import { createSurfaceLayers } from './surface-layers.js?v=15';
       orthoCamera.bottom = -size;
       orthoCamera.updateProjectionMatrix();
       sceneGroup.updateMatrixWorld(true);
+      sectionControls.update();
       utilityLayers.update(timestamp, orthoCamera);
       renderer.render(scene, orthoCamera);
     } else {
       sceneGroup.updateMatrixWorld(true);
+      sectionControls.update();
       utilityLayers.update(timestamp, camera);
       renderer.render(scene, camera);
     }
