@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/view-layout.test.mjs",
+    "test": "node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs",
     "test:browser": "node tests/browser-smoke.cjs"
   },
   "devDependencies": {

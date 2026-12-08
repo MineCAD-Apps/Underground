@@ -1,10 +1,11 @@
-const CACHE = 'visor-mina-v24-secciones-impresion';
+const CACHE = 'visor-mina-v25-seleccion-zoom';
 
 const PRECACHE = [
   './',
   './index.html',
+  './pointer-navigation.js?v=25',
   './view-layout.js?v=24',
-  './section-dual-view.js?v=24',
+  './section-dual-view.js?v=25',
   './viewer-print.js?v=24',
   './print/align-views.js',
   './print/browser-bridge.js',
@@ -28,7 +29,7 @@ const PRECACHE = [
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=19',
-  './section-controls.js?v=24',
+  './section-controls.js?v=25',
   './section-contours.js?v=22',
   './surface-layers.js?v=21',
   './surface-worker.js?v=13',

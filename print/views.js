@@ -5,6 +5,7 @@ import { gridGeometry, drawCoordinateGrid } from './coordinate-grid.js';
 import { createPlanTools } from './plan-tools.js';
 import { createMiningPlan } from './mining-plan.js';
 import { createTopography } from './topography-lines.js';
+import { pointerZoomDelta } from '../pointer-navigation.js?v=25';
 
 const el = id => document.getElementById(id), bridge = window.chrome?.webview;
 const cadToScene = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
@@ -198,7 +199,9 @@ for (const view of views) {
   });
   view.node.addEventListener('wheel', event => {
     if (event.target !== view.canvas) return;
-    event.preventDefault(); view.halfHeight = Math.max(.01, Math.min(1e7, view.halfHeight * (event.deltaY > 0 ? 1.1 : .9)));
+    event.preventDefault(); const before = view.halfHeight;
+    view.halfHeight = Math.max(.01, Math.min(1e7, before * (event.deltaY > 0 ? 1.1 : .9)));
+    view.center.add(pointerZoomDelta(THREE, view.camera, view.canvas.getBoundingClientRect(), event.clientX, event.clientY, before, view.halfHeight));
     view.interacting = true; clearTimeout(view.settleTimer);
     view.settleTimer = setTimeout(() => { view.interacting = false; view.dirty = true; requestDraw(); }, 160);
     view.dirty = true; requestDraw();

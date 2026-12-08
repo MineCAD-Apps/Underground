@@ -125,3 +125,23 @@ el libro anterior; MINECAD_TEST_REAL=1 usa los STL reales. Se pueden indicar
 MINECAD_PLAYWRIGHT_MODULE y MINECAD_CHROMIUM_EXECUTABLE si las dependencias
 están instaladas en otra carpeta. Las capturas y PDFs de prueba se ignoran en
 Git y no forman parte de la entrega. No se modifican los libros de entrada.
+
+
+## Navegación y selección en planta (v25)
+
+Se retiran los campos visibles X/Y del panel de secciones. Usa «Seleccionar
+punto en la planta» y haz clic en la ventana izquierda para colocar el plano
+de corte. Acepta puntos libres de esa planta, aunque no caigan sobre un
+sólido; conserva la cota de referencia. Los clics de la ventana derecha no
+seleccionan ese punto. Durante la selección se mantiene visible el corte.
+Las distancias frontal y posterior inician en 0.1 m para cada mina.
+
+La rueda acerca/aleja hacia el puntero, conservando el punto de la vista bajo
+su posición. Se aplica al visor normal, planta/longitudinal de referencia,
+corte derecho y vistas de preparación de impresión. En perspectiva la
+referencia del zoom es el plano que pasa por el centro actual de la vista.
+En dos dedos se usa su punto medio como ancla y se conserva el paneo.
+
+Pruebas: invarianza de proyección en cámaras ortográficas/perspectiva,
+viewport desplazado, selección libre solo en planta, espesor inicial,
+coordenadas idénticas antes/después del zoom y regresión de impresión/PDF.

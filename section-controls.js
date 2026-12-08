@@ -72,12 +72,12 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   const movementStops = [];
   const stopMovement = () => movementStops.forEach(stop => stop());
   const state = { mode: 'off', azimuth: 90, point: [0, 0, 0],
-    front: { enabled: true, distance: 10 }, back: { enabled: true, distance: 10 } };
+    front: { enabled: true, distance: 0.1 }, back: { enabled: true, distance: 0.1 } };
 
   function refresh() {
     localPlanes = buildSectionPlanes(THREE, state, cadToScene, origin);
     worldPlanes = localPlanes.map(plane => plane.clone());
-    renderer.clippingPlanes = picking ? [] : worldPlanes;
+    renderer.clippingPlanes = worldPlanes;
     const bank = state.mode === 'bank';
     field('transverse').hidden = state.mode !== 'transverse';
     field('bank').hidden = !bank;
@@ -94,7 +94,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     field('next').textContent = bank ? '↑ Subir' : '+ Avanzar';
     field('move-help').textContent = bank ? 'Desplaza la cota Z sin cambiar el espesor del banco.'
       : 'Desplaza perpendicularmente la sección hacia el lado + o −, conservando su azimuth.';
-    field('status').textContent = picking ? 'Toca o haz clic sobre la mina para ubicar la sección.'
+    field('status').textContent = picking ? 'Toca o haz clic en la ventana de planta de la izquierda para ubicar la sección.'
       : !origin ? 'Esperando la geometría de la mina.'
       : state.mode === 'off' ? 'Secciones desactivadas.'
       : !localPlanes.length ? 'Ambos límites desactivados: se muestra toda la mina.'
@@ -167,14 +167,14 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     for (let i = 0; i < localPlanes.length; i++) worldPlanes[i].copy(localPlanes[i]).applyMatrix4(sceneGroup.matrixWorld);
   }
   function containsWorld(point) {
-    return picking || worldPlanes.every(plane => plane.distanceToPoint(point) >= -0.001);
+    return worldPlanes.every(plane => plane.distanceToPoint(point) >= -0.001);
   }
   refresh();
   return {
     update, containsWorld,
     get state() { return { ...state, point: [...state.point] }; },
     setMode(mode) { stopMovement(); stopPicking(); state.mode = mode; field('mode').value = mode; refresh(); },
-    get contourPlanes() { return picking || !field('highlight').checked ? [] : localPlanes; },
+    get contourPlanes() { return !field('highlight').checked ? [] : localPlanes; },
     get picking() { return picking; },
     setZone(nextOrigin, azimuth = 90) {
       stopMovement();
@@ -182,6 +182,10 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
       origin = nextOrigin?.clone() || null;
       state.mode = 'off';
       state.azimuth = azimuth; field('azimuth').value = azimuth;
+      for (const side of ['front', 'back']) {
+        state[side] = { enabled: true, distance: .1 }; field(side + '-on').checked = true;
+        field(side + '-distance').value = '.1'; field(side + '-distance').disabled = false;
+      }
       field('mode').value = 'off';
       if (origin) {
         state.point = origin.clone().applyMatrix4(cadToScene.clone().invert()).toArray();

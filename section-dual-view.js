@@ -1,4 +1,5 @@
 import { referenceAxes, sectionReferenceLine } from './view-layout.js?v=24';
+import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 
 export function createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene, getZone, getAzimuth, resizeMain, onState, onPick }) {
   const pane = document.createElement('div'); pane.id = 'section-reference'; pane.hidden = true;
@@ -35,6 +36,10 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
     const scale = 2 * halfHeight / Math.max(1, pane.clientHeight);
     center.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), -dx * scale).addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), dy * scale);
   }
+  function zoomAt(x, y, factor) {
+    const before = halfHeight, after = Math.max(.01, Math.min(1e7, before * factor));
+    center.add(pointerZoomDelta(THREE, camera, renderer.domElement.getBoundingClientRect(), x, y, before, after)); halfHeight = after;
+  }
   pane.addEventListener('pointerdown', event => {
     if (![0, 1].includes(event.button)) return; event.preventDefault(); pane.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); start = { x: event.clientX, y: event.clientY, moved: false };
@@ -44,21 +49,23 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
     const old = pointers.get(event.pointerId); if (!old) return;
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) start.moved = true;
-    if (pointers.size === 2) { const next = pinchState(); if (pinch?.d && next.d) halfHeight *= pinch.d / next.d; if (pinch) pan(next.x - pinch.x, next.y - pinch.y); pinch = next; }
+    if (pointers.size === 2) { const next = pinchState(); if (pinch?.d && next.d) zoomAt(pinch.x, pinch.y, pinch.d / next.d); if (pinch) pan(next.x - pinch.x, next.y - pinch.y); pinch = next; }
     else if (!picking) pan(event.clientX - old.x, event.clientY - old.y);
     halfHeight = Math.max(.01, Math.min(1e7, halfHeight));
   });
   const end = event => {
-    if (event.type === 'pointerup' && picking && start && !start.moved && pointers.size === 1) {
-      const rect = pane.getBoundingClientRect(), ray = new THREE.Raycaster();
+    if (event.type === 'pointerup' && state.mode === 'transverse' && picking && start && !start.moved && pointers.size === 1) {
+      const rect = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2), camera);
-      const meshes = (getZone()?.models || []).filter(m => m.mesh && m.visible).map(m => m.mesh);
-      const hit = ray.intersectObjects(meshes, false)[0]; if (hit) onPick(sceneGroup.worldToLocal(hit.point.clone()));
+      const normal = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene).transformDirection(sceneGroup.matrixWorld);
+      const anchor = sceneGroup.localToWorld(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(getZone().origin));
+      const hit = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor), new THREE.Vector3());
+      if (hit) onPick(sceneGroup.worldToLocal(hit));
     }
     pointers.delete(event.pointerId); pinch = null;
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) pane.addEventListener(type, end);
-  pane.addEventListener('wheel', event => { event.preventDefault(); event.stopPropagation(); halfHeight = Math.max(.01, Math.min(1e7, halfHeight * (event.deltaY > 0 ? 1.1 : .9))); }, { passive: false });
+  pane.addEventListener('wheel', event => { event.preventDefault(); event.stopPropagation(); zoomAt(event.clientX, event.clientY, event.deltaY > 0 ? 1.1 : .9); }, { passive: false });
   pane.addEventListener('contextmenu', event => event.preventDefault());
   pane.addEventListener('dblclick', fit);
   return {
