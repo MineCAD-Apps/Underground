@@ -68,8 +68,9 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
         const records=[];
         for(const month of workbookMonths(book,filename)) {
           const dated='plan_diseno_'+month.period+'.json';
-          let lines=await design(dated,true), designFile=dated;
-          if(!lines && month.period===latestFilePeriod) {designFile=zone.planDiseno||'plan_diseno.json';lines=await design(designFile);}
+          let lines=null, designFile=dated;
+          if(month.period===latestFilePeriod) {designFile=zone.planDiseno||'plan_diseno.json';lines=await design(designFile,true);}
+          if(!lines) {designFile=dated;lines=await design(dated,true);}
           if(token!==generation)return [];
           const record=monthlyRecord(book,filename,month,lines||[],designFile);
           record.available=!!lines;

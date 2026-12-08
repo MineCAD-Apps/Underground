@@ -20,12 +20,15 @@ Si no puede consultarlo, usa los archivos declarados en `models.json`. Puedes
 mantener varios con `"planMensual": ["plan_mensual_2026-12.xlsx", "plan_mensual_2027-01.xlsx"]`.
 **Actualizar** vuelve a leer el catálogo y los archivos del repositorio.
 
-El período del Excel más reciente puede utilizar `plan_diseno.json` si no tiene
-JSON fechado. Los demás meses requieren su JSON fechado: se listan con sus
+El período del Excel más reciente utiliza `plan_diseno.json` si está publicado;
+si no, utiliza su JSON fechado. Así las actualizaciones del archivo habitual
+siguen reflejándose durante el mes. Los demás meses requieren su JSON fechado: se listan con sus
 casillas desactivadas hasta que se publiquen las líneas correspondientes. Para conservar
 correctamente los planes históricos, guarda el JSON de cada mes con su fecha:
 las líneas de diseño cambian de origen al actualizar el avance mensual.
 Santa María ya conserva `plan_diseno_2026-12.json` como copia de diciembre.
+Al cerrar cada mes, actualiza su copia fechada antes de reemplazar las líneas
+del mes siguiente.
 
 ## Líneas de diseño
 
