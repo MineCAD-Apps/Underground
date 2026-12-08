@@ -6,7 +6,7 @@ export function centeredCadPositions(THREE, mesh, inverseCad) {
   return data;
 }
 
-export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, onEnter, resizeMain }) {
+export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, getWeeklyState, onWeeklyState, onEnter, resizeMain }) {
   const frame = document.createElement('iframe'); frame.id = 'print-workspace'; frame.title = 'Preparación de impresión MineCAD'; frame.hidden = true;
   container.append(frame); const button = document.getElementById('btn-prepare-print');
   const inverse = cadToScene.clone().invert(); let ready = false, active = false, generation = 0, session = '', lastStyles = '', lastSync = 0;
@@ -38,6 +38,7 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     send({ type: 'topography-lines', session, lines: surfaceMessage() });
     send({ type: 'end', session, loaded: models.length, errors: [] });
     send({ type: 'cad-section', session, point: origin.toArray(), azimuth: getAzimuth() });
+    send({ type: 'weekly-plan-state', state: getWeeklyState() });
   }
   function setActive(value) {
     active = value; frame.hidden = !active; document.body.classList.toggle('print-mode', active);
@@ -51,9 +52,10 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
     if (event.data?.type === 'minecad-print-ready') { ready = true; snapshot(); }
     if (event.data?.type === 'minecad-print-refresh') snapshot();
+    if (event.data?.type === 'minecad-weekly-update' && event.data.state?.drawing === getZone()?.path) onWeeklyState(event.data.state);
     if (event.data?.type === 'minecad-print-close') setActive(false);
   });
-  return { get active() { return active; }, refresh: snapshot,
+  return { get active() { return active; }, refresh: snapshot, refreshWeekly() { if (active && ready) send({ type: 'weekly-plan-state', state: getWeeklyState() }); },
     loading(name) { generation++; session = ''; if (active && ready) send({ type: 'drawing-changed', text: 'Cargando ' + name + '…' }); },
     syncStyles(timestamp) {
       if (!active || !ready || !session || timestamp - lastSync < 500) return; lastSync = timestamp;

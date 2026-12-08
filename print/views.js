@@ -24,10 +24,11 @@ const views = ['plan', 'profile'].map(id => {
     dragging: false, interacting: false, settleTimer: null, hasSize: false };
 });
 const mining = createMiningPlan({ THREE, bridge, getOrigin: () => originCAD, invalidate, fit: zoomExtents,
-  setStatus: text => { el('status').textContent = text; } });
+  setStatus: text => { el('status').textContent = text; },
+  onChange: state => { if (!receiving && cadSession) parent.postMessage({ type: 'minecad-weekly-update', state }, location.origin); } });
 let cadSession = null;
 const topography = createTopography({ THREE, getOrigin: () => originCAD });
-const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getTopography: () => topography.snapshot(),
+const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getVolumeScene: () => mining.volumes.scene, getTopography: () => topography.snapshot(),
   getMonochrome: () => monochrome,
   getAzimuth: () => azimuth, setStatus: text => { el('status').textContent = text; }, invalidate });
 function drawGrid(view) {
@@ -60,7 +61,7 @@ function requestDraw() {
     if (receiving) return;
     try {
       for (const view of views) if (view.dirty) {
-        orient(view); view.renderer.draw(monochrome ? models.map(m => ({ ...m, color: 0 })) : models, view.camera, monochrome ? 0xffffff : background, view.dragging || view.interacting || dividing ? 1 : 2); drawGrid(view); view.dirty = false;
+        orient(view); view.renderer.draw(monochrome ? models.map(m => ({ ...m, color: 0 })) : models, view.camera, monochrome ? 0xffffff : background, view.dragging || view.interacting || dividing ? 1 : 2, monochrome ? null : mining.volumes.scene); drawGrid(view); view.dirty = false;
       }
     } catch (error) { el('status').textContent = 'Error al dibujar siluetas: ' + error.message; }
   });
@@ -119,7 +120,7 @@ function clear() {
   models = []; receiving = false; errors = []; el('drawing').textContent = ''; invalidate();
 }
 const receive = createCadReceiver({
-  begin(message) { clear(); cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
+  begin(message) { clear(); receiving = true; cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
   model(meta, positions) {
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.applyMatrix4(cadToScene); geometry.computeBoundingBox();
@@ -147,6 +148,7 @@ const receive = createCadReceiver({
 if (bridge) {
   bridge.addEventListener('message', event => { try {
     const message = event.data;
+    if (message.type === 'weekly-plan-state') { mining.importState(message.state); return; }
     if (mining.receive(message)) return;
     if (message.type === 'design-lines') { if (cadSession && message.session === cadSession) mining.setLines(message.lines); return; }
     if (message.type === 'topography-lines') { if (cadSession && message.session === cadSession) { topography.setLines(message.lines); if (!receiving) { status(); invalidate(); } } return; }

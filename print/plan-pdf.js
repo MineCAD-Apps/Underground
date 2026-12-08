@@ -1,3 +1,4 @@
+import { weeklyAnchors } from './weekly-volumes.js';
 import { gridGeometry, gridLabel } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
@@ -112,6 +113,7 @@ function legendSample(doc, item, x, y, width) {
   }
   doc.setDrawColor(...rgb(printColor(item.color))); doc.setLineWidth(item.hatch ? .18 : .4);
   if (!item.hatch) { doc.line(x, y, x + width, y); return; }
+  if (!item.monochrome) { doc.setFillColor(...rgb(item.color)); doc.rect(x, y - 1, width, 2, 'F'); return; }
   doc.rect(x, y - 1, width, 2);
   const polygons = [[[x, y - 1], [x + width, y - 1], [x + width, y + 1], [x, y + 1]]];
   for (const [a, b] of item.monochrome ? hatchPatternLines(polygons, 1, item.pattern) : hatchLines(polygons, 1)) doc.line(...a, ...b);
@@ -200,7 +202,16 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
         for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
       }
       if (source.grid.enabled) vectorGrid(doc, gridGeometry(THREE, source.id, source.camera, origin, source.width, source.height, source.grid.spacing), source, rect);
-      miningHatch(doc, THREE, mining, source, origin, rect, options.monochrome);
+      if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
+      if (mining?.labels && !mining.blocked) {
+        doc.setFontSize(6);
+        for (const anchor of weeklyAnchors(THREE, mining, origin, mining.elevation)) {
+          const p = anchor.point.project(source.camera);
+          if (p.z < -1 || p.z > 1 || Math.abs(p.x) > .98 || Math.abs(p.y) > .9) continue;
+          doc.setTextColor(...rgb(options.monochrome ? 0 : anchor.color));
+          doc.text(anchor.text, rect.x + (p.x + 1) * rect.w / 2 + 1, rect.y + (1 - p.y) * rect.h / 2, { angle: 90, align: 'center' });
+        }
+      }
       workMarkers(doc, THREE, mining, source, origin, rect);
       doc.setDrawColor(65); doc.setLineWidth(.15); doc.rect(box.x, box.y, box.w, box.h);
       doc.setTextColor(25); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(name(source.id) + (mining ? ' · ' + mining.title : ''), box.x + 3, box.y + 5);

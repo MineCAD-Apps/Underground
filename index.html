@@ -678,7 +678,8 @@ import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=25';
-import { createViewerPrint } from './viewer-print.js?v=24';
+import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=26';
+import { createViewerPrint } from './viewer-print.js?v=26';
 import { createSectionControls } from './section-controls.js?v=25';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
@@ -709,7 +710,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   /* ═══════════════════════════════════════════════
      THREE SETUP
   ═══════════════════════════════════════════════ */
-  let sectionDual = null, printWorkspace = null;
+  let sectionDual = null, printWorkspace = null, weeklyPlan = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0d1117);
@@ -907,6 +908,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           name,
           path,
           servicios: j.servicios,
+          planDiseno: typeof j.planDiseno === 'string' ? j.planDiseno : null,
           superficie: typeof j.superficie === 'string' ? j.superficie : null,
           expanded: {},
           models: modelNames.map(({ name: mn, category }) => ({
@@ -999,6 +1001,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     sceneGroup.position.set(0, 0, 0);
     pivotLocal.set(0, 0, 0);
     pivotWorld.set(0, 0, 0);
+    weeklyPlan?.setZone(null, null);
     utilityLayers.setZone(null);
     surfaceLayers.setZone(null);
     clearScene();
@@ -1061,6 +1064,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     zone.origin = origin;
     sectionControls.setZone(origin, profileAzimuth);
 
+    weeklyPlan?.setZone(zone, origin);
     if (origin) utilityLayers.setZone(zone, origin);
     surfaceLayers.setZone(zone, origin);
     fitCamera();
@@ -1308,6 +1312,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       if (m.mesh) { box.expandByObject(m.mesh); hasAny = true; }
     }));
     hasAny = surfaceLayers.expandBounds(box) || hasAny;
+    hasAny = weeklyPlan?.expandBounds(box) || hasAny;
     if (!hasAny) return;
 
     const center = new THREE.Vector3();
@@ -1782,7 +1787,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       previousSectionState = state;
     }
   });
+  weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
+    onChange: () => printWorkspace?.refreshWeekly() });
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
+    getWeeklyState: () => weeklyPlan.exportState(), onWeeklyState: state => weeklyPlan.importState(state),
     getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
@@ -1848,6 +1856,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       pivotMarker.style.left = ((point.x + 1) / 2 * container.clientWidth) + 'px';
       pivotMarker.style.top = ((1 - point.y) / 2 * container.clientHeight) + 'px';
     }
+    weeklyPlan.draw(getActiveCamera(), renderer.domElement.getBoundingClientRect());
     updateLabels();
   }
   requestAnimationFrame(animate);

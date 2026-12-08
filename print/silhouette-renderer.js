@@ -61,11 +61,12 @@ export function createSilhouetteRenderer(THREE, canvas) {
       width = Math.max(1, Math.round(w)); height = Math.max(1, Math.round(h));
       renderer.setSize(width, height, false);
     },
-    draw(models, camera, background, quality = 2) {
+    draw(models, camera, background, quality = 2, volumeScene = null) {
       allocate(quality);
       camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
       renderer.setRenderTarget(output); renderer.setViewport(0, 0, renderWidth, renderHeight); renderer.setScissorTest(false);
       renderer.setClearColor(background, 1); renderer.clear();
+      if (volumeScene) renderer.render(volumeScene, camera);
       for (const model of models) {
         if (!model.visible) continue;
         const rect = projectedRectangle(THREE, model.geometry.boundingBox, camera, renderWidth, renderHeight);

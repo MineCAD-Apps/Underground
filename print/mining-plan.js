@@ -1,10 +1,14 @@
 import { buildMonthlyPlan, expandFlexiblePlan, monthTitle, projectMiningPlan, drawMiningPlan } from './mining-geometry.js';
 import { workLegendEntries, layoutWorkMarkers, drawWorkMarkers } from './work-markers.js';
+import { createWeeklyVolumes, weeklyAnchors, drawWeeklyDates } from './weekly-volumes.js';
 
-export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, setStatus }) {
+export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, setStatus, onChange = () => {} }) {
   const el = id => document.getElementById(id), dialog = el('mining-dialog');
   let drawing = '', workbook = null, lines = [], current = buildMonthlyPlan([], [], ''), enabled = false;
   let yearError = '';
+  const volumes = createWeeklyVolumes(THREE);
+  let external = false;
+  const state = () => ({ drawing, workbook, lines, enabled, year: el('mining-year').value, month: el('mining-month').value, elevation: el('mining-elevation').value, labels: el('mining-labels').checked });
   function data() {
     return workbook?.format === 'flexible' ? expandFlexiblePlan(workbook.weeks, Number(el('mining-year').value)) : { days: workbook?.days || [], periods: [] };
   }
@@ -42,8 +46,11 @@ export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, se
       circle.className = 'work-number'; circle.textContent = item.number;
       row.append(circle, document.createTextNode(item.text)); el('mining-weeks').append(row);
     }
+    el('mining-design-status').textContent = lines.length + ' líneas de diseño disponibles.';
     el('mining-badge').textContent = show ? current.title : '';
+    volumes.rebuild(show ? current : null, getOrigin(), el('mining-elevation').value);
     invalidate();
+    if (!external) onChange(state());
   }
   el('mining').addEventListener('click', () => { update(); dialog.showModal(); });
   el('mining-close').addEventListener('click', () => dialog.close());
@@ -53,10 +60,23 @@ export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, se
   });
   el('mining-month').addEventListener('change', update);
   el('mining-year').addEventListener('change', () => { populateMonths(); update(); });
-  el('mining-elevation').addEventListener('change', () => invalidate());
+  el('mining-elevation').addEventListener('change', update);
+  el('mining-labels').addEventListener('change', update);
   el('mining-enabled').addEventListener('change', () => { enabled = el('mining-enabled').checked; update(); });
   el('mining-fit').addEventListener('click', () => { dialog.close(); fit(); });
   return {
+    volumes,
+    exportState: state,
+    importState(value) {
+      if (!value || value.drawing !== drawing) return;
+      external = true;
+      try {
+        workbook = value.workbook; lines = value.lines || []; enabled = !!value.enabled;
+        el('mining-year').value = value.year || ''; populateMonths(value.month);
+        el('mining-elevation').value = value.elevation === 'center' ? 'center' : 'floor';
+        el('mining-labels').checked = !!value.labels; el('mining-file').textContent = workbook?.filename || ''; update();
+      } finally { external = false; }
+    },
     setDrawing(value) {
       if (drawing !== value) { workbook = null; lines = []; enabled = false; el('mining-month').replaceChildren(); el('mining-year').value = ''; el('mining-file').textContent = ''; }
       drawing = value; update();
@@ -78,12 +98,16 @@ export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, se
       el('mining-file').textContent = plan.filename; update(); fit();
       setStatus(plan.format === 'flexible' ? 'Plan flexible cargado. Indica el año inicial y selecciona el mes en Plan de minado.' : 'Plan cargado. Selecciona el mes y revisa las correspondencias en Plan de minado.'); return true;
     },
-    snapshot() { return enabled && workbook ? { ...current, blocked: yearError, elevation: el('mining-elevation').value } : null; },
+    snapshot() { return enabled && workbook ? { ...current, blocked: yearError, labels: el('mining-labels').checked, elevation: el('mining-elevation').value } : null; },
+    drawDates(ctx, camera, width, height, matrix = null) {
+      if (enabled && workbook && !yearError && el('mining-labels').checked) drawWeeklyDates(ctx, weeklyAnchors(THREE, current, getOrigin(), el('mining-elevation').value), camera, width, height, false, false, matrix);
+    },
     draw(view, ctx, light = false, monochrome = false) {
       if (enabled && workbook && !yearError) {
         const elevation = el('mining-elevation').value;
         const projected = projectMiningPlan(THREE, current.segments, view.camera, getOrigin(), view.width, view.height, elevation);
-        drawMiningPlan(ctx, projected, monochrome);
+        if (monochrome) drawMiningPlan(ctx, projected, true);
+        if (el('mining-labels').checked) drawWeeklyDates(ctx, weeklyAnchors(THREE, current, getOrigin(), elevation), view.camera, view.width, view.height, light, monochrome);
         drawWorkMarkers(ctx, layoutWorkMarkers(THREE, current.works, view.camera, getOrigin(), view.width, view.height, { elevation, viewId: view.id, obstacles: projected.flatMap(group => group.polygons) }), light, monochrome);
       }
     },

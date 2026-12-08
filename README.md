@@ -1,5 +1,7 @@
 # Visor-mina
 
+Plan mensual con líneas de diseño exportadas desde AutoCAD: [formato y uso](PLAN_SEMANAL.md).
+
 ## Superficie
 
 El cuarto desplegable carga superficie.json desde la carpeta de cada mina.

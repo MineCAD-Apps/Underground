@@ -25,12 +25,25 @@ function cubeStl() {
     await page.route('**/models.json', route => route.fulfill({ json: { models: ['synthetic.stl'] } }));
     await page.route('**/synthetic.stl', route => route.fulfill({ body: cubeStl() }));
   }
+  await page.route('**/plan_diseno.json', route => route.fulfill({ json: { version: 1, lineas: [{ id: 'auto-R1', nombre: 'Rampa Negativa General', ancho: 3.5, alto: 3, vertices: [[428750,2984000,1790],[428850,2984000,1790]] }] } }));
   const base = 'http://127.0.0.1:' + server.address().port;
   try {
     await page.goto(base + '/');
     await page.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden'), { timeout: 45000 });
     console.log('LOADED', await page.locator('#zone-label').textContent(), await page.locator('#profile-azimuth').inputValue());
     assert.equal(await page.locator('#profile-azimuth').inputValue(), '345');
+    await page.click('#mining');
+    await page.waitForFunction(() => document.getElementById('mining-design-status').textContent.startsWith('1 líneas'));
+    const [rootChooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#mining-load')]);
+    await rootChooser.setFiles(process.env.MINECAD_TEST_EXCEL);
+    await page.waitForFunction(() => document.getElementById('mining-file').textContent.includes('.xlsx'));
+    await page.fill('#mining-year', '2026'); await page.locator('#mining-year').dispatchEvent('change');
+    await page.selectOption('#mining-month', '2026-12'); await page.check('#mining-labels');
+    assert((await page.locator('#mining-summary').textContent()).includes('43.50'));
+    await page.click('#mining-close');
+    await page.screenshot({ path: path.join(root, 'tests/weekly-3d.png') });
+    const datePixels = await page.locator('#weekly-dates').evaluate(canvas => { const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data; let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i]) n++; return n; });
+    assert(datePixels > 50, 'Weekly dates render in the 3D viewer.');
     await page.selectOption('#section-mode', 'transverse'); await page.waitForTimeout(800);
     console.log('TRANSVERSE', await page.locator('#section-reference').isVisible(), await page.locator('#canvas-container>canvas').boundingBox());
     await page.screenshot({ path: path.join(root, 'tests/section-transverse.png') });
@@ -53,6 +66,8 @@ function cubeStl() {
     await page.click('#btn-prepare-print');
     const frame = await (await page.waitForSelector('#print-workspace')).contentFrame();
     await frame.waitForFunction(() => document.getElementById('status').textContent.includes('sólidos visibles'), { timeout: 45000 });
+    await frame.waitForFunction(() => document.getElementById('mining-summary').textContent.includes('43.50'));
+    assert.equal(await frame.locator('#mining-labels').isChecked(), true);
     console.log('PRINT', await frame.locator('#status').textContent(), await frame.locator('#azimuth').inputValue());
     await page.screenshot({ path: path.join(root, 'tests/print-workspace.png') });
     await frame.click('#mining');
@@ -68,7 +83,11 @@ function cubeStl() {
     await jsonChooser.setFiles({ name: 'minecad_obrasdata.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([{ id: 'R1', nombre: 'Rampa Negativa General', ancho: 3.5, alto: 3, vertices: [[428750,2984000,1790],[428850,2984000,1790]] }])) });
     await frame.waitForFunction(() => document.getElementById('mining-summary').textContent.includes('1 obras'));
     assert((await frame.locator('#mining-summary').textContent()).includes('43.50'));
-    await frame.click('#mining-close'); await frame.click('#monochrome'); await frame.click('#data');
+    await frame.check('#mining-labels'); await frame.click('#mining-close');
+    await page.screenshot({ path: path.join(root, 'tests/weekly-print.png') });
+    await frame.click('#data'); await frame.fill('#data-company', 'Prueba MineCAD'); await frame.fill('#data-mine', 'Unificación'); await frame.selectOption('#paper', 'archd'); await frame.locator('#plan-data-form button[type=submit]').click();
+    const [colorDownload] = await Promise.all([page.waitForEvent('download'), frame.click('#export-pdf')]); await colorDownload.saveAs(path.join(root, 'tests/weekly-color.pdf'));
+    await frame.click('#monochrome'); await frame.click('#data');
     await frame.fill('#data-company', 'Prueba MineCAD'); await frame.fill('#data-mine', 'Unificación'); await frame.selectOption('#pdf-layout', 'mosaic');
     await frame.locator('#plan-data-form button[type=submit]').click();
     const [download] = await Promise.all([page.waitForEvent('download'), frame.click('#export-pdf')]);
@@ -83,9 +102,12 @@ function cubeStl() {
       }, encoded);
       assert.equal(annual.december, 39); assert.equal(annual.count, 1755); console.log('ANNUAL', annual);
     }
-    await frame.click('#close-print'); await page.getByText('Santa-María', { exact: true }).click();
+    await frame.click('#close-print'); await page.click('#mining');
+    assert((await page.locator('#mining-summary').textContent()).includes('43.50')); assert.equal(await page.locator('#mining-labels').isChecked(), true); await page.click('#mining-close');
+    await page.getByText('Santa-María', { exact: true }).click();
     await page.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden') && document.getElementById('profile-azimuth').value === '90');
     assert.equal(await page.locator('#section-azimuth').inputValue(), '90');
+    await page.click('#mining'); assert.equal(await page.locator('#mining-file').textContent(), ''); await page.click('#mining-close');
     await page.setViewportSize({ width: 430, height: 900 });
     await page.click('#btn-tools-toggle'); await page.selectOption('#section-mode', 'transverse'); await page.click('#btn-tools-toggle'); await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(root, 'tests/mobile-section.png') });
