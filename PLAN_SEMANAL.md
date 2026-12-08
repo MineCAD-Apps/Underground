@@ -33,3 +33,10 @@ de la mina anterior. Cada mes se actualiza el inicio de las líneas en AutoCAD.
 
 Las vistas y el PDF a color utilizan los mismos volúmenes. En blanco y negro se
 conservan patrones distintos por semana para poder distinguirlas sin color.
+
+Para compartir el plan con todos los visitantes, sube el Excel como
+`plan_mensual_AAAA-MM.xlsx` en la misma carpeta de la mina. El visor busca
+el archivo del mes actual automáticamente. Para fijar otro período, agrega
+`"planMensual": "plan_mensual_2026-12.xlsx"` al `models.json` de esa mina.
+El año y mes se toman del nombre; el Excel y el JSON cargan sin seleccionar
+archivos locales. Al cambiar de mina se descartan las transferencias pendientes.

@@ -93,10 +93,10 @@ export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, se
       const plan = message.plan;
       if (!plan || !Array.isArray(plan.days) || plan.days.some(day => !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || !/^\d{4}-\d{2}-\d{2}$/.test(day.week) || typeof day.name !== 'string' || !Number.isFinite(day.metres) || day.metres < 0)) throw Error('Datos de planeación inválidos.');
       if (plan.format === 'flexible' && (!Array.isArray(plan.weeks) || plan.weeks.some(w => !Number.isInteger(w.month) || w.month < 1 || w.month > 12 || !Number.isInteger(w.yearOffset) || !Number.isInteger(w.startDay) || !Number.isInteger(w.endDay) || !Array.isArray(w.advances) || w.advances.some(a => typeof a.name !== 'string' || !Number.isFinite(a.metres) || a.metres < 0)))) throw Error('Períodos del plan flexible inválidos.');
-      const selected = el('mining-month').value;
-      workbook = plan; enabled = true; el('mining-year').value = ''; populateMonths(selected);
+      const selected = message.period || el('mining-month').value;
+      workbook = plan; enabled = true; el('mining-year').value = message.period ? message.period.slice(0, 4) : ''; populateMonths(selected);
       el('mining-file').textContent = plan.filename; update(); fit();
-      setStatus(plan.format === 'flexible' ? 'Plan flexible cargado. Indica el año inicial y selecciona el mes en Plan de minado.' : 'Plan cargado. Selecciona el mes y revisa las correspondencias en Plan de minado.'); return true;
+      setStatus(message.period ? 'Plan del repositorio cargado: ' + plan.filename : plan.format === 'flexible' ? 'Plan flexible cargado. Indica el año inicial y selecciona el mes en Plan de minado.' : 'Plan cargado. Selecciona el mes y revisa las correspondencias en Plan de minado.'); return true;
     },
     snapshot() { return enabled && workbook ? { ...current, blocked: yearError, labels: el('mining-labels').checked, elevation: el('mining-elevation').value } : null; },
     drawDates(ctx, camera, width, height, matrix = null) {

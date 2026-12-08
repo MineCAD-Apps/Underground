@@ -1,3 +1,4 @@
+import { planFilePeriod } from '../print/plan-file.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { normalizeDesignLines } from '../print/design-lines.js';
@@ -27,3 +28,7 @@ assert.equal(empty.warnings.length, 1); assert.match(empty.warnings[0], /JSON|js
 const mismatch = buildMonthlyPlan(values.days, [{ ...lines[0], name: 'Otra obra' }], '2026-12', values.periods);
 assert.match(mismatch.warnings[0], /JSON cargado/);
 console.log('PASS: JSON vacío y nombres no coincidentes tienen mensajes diferentes.');
+
+assert.equal(planFilePeriod('Plan_Mensual_2026-12.xlsx'), '2026-12');
+assert.throws(() => planFilePeriod('plan_mensual_2026-13.xlsx'));
+assert.throws(() => planFilePeriod('plan_mensual.xlsx'));

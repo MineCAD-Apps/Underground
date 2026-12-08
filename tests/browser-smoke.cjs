@@ -25,7 +25,12 @@ function cubeStl() {
     await page.route('**/models.json', route => route.fulfill({ json: { models: ['synthetic.stl'] } }));
     await page.route('**/synthetic.stl', route => route.fulfill({ body: cubeStl() }));
   }
+  await page.route('**/plan_mensual_*.xlsx', route => route.fulfill({ status: 404, body: 'No monthly fixture in this test.' }));
   await page.route('**/plan_diseno.json', route => route.fulfill({ json: { version: 1, lineas: [{ id: 'auto-R1', nombre: 'Rampa Negativa General', ancho: 3.5, alto: 3, vertices: [[428750,2984000,1790],[428850,2984000,1790]] }] } }));
+  await page.route('**/vendor/three.min.js', route => {
+    const instrument = `;(() => { const Renderer = THREE.WebGLRenderer; THREE.WebGLRenderer = function(...args) { const self = new Renderer(...args), render = self.render; self.render = function(scene, camera) { const meshes = []; scene.traverse(o => { if (o.userData.weeklyPlan) meshes.push(o); }); const result = render.call(this, scene, camera); if (meshes.length) window.__weeklyDraw = { count: meshes.length, vertices: meshes.reduce((n,m) => n+m.geometry.attributes.position.count,0), visible: meshes.map(m => m.visible), finite: meshes.every(m => Array.from(m.geometry.attributes.position.array).every(Number.isFinite)) }; return result; }; return self; }; THREE.WebGLRenderer.prototype = Renderer.prototype; })();`;
+    route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(root, 'vendor/three.min.js'), 'utf8') + instrument });
+  });
   const base = 'http://127.0.0.1:' + server.address().port;
   try {
     await page.goto(base + '/');
@@ -41,7 +46,12 @@ function cubeStl() {
     await page.selectOption('#mining-month', '2026-12'); await page.check('#mining-labels');
     assert((await page.locator('#mining-summary').textContent()).includes('43.50'));
     await page.click('#mining-close');
+    await page.locator('#weekly-dates').evaluate(c => c.style.visibility = 'hidden');
+    await page.screenshot({ path: path.join(root, 'tests/weekly-3d-no-labels.png') });
+    await page.locator('#weekly-dates').evaluate(c => c.style.visibility = 'visible');
     await page.screenshot({ path: path.join(root, 'tests/weekly-3d.png') });
+    console.log('ROOT VOLUMES', await page.evaluate(() => window.__weeklyDraw));
+    assert((await page.evaluate(() => window.__weeklyDraw?.count || 0)) > 0, 'The root renderer draws weekly meshes.');
     const datePixels = await page.locator('#weekly-dates').evaluate(canvas => { const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data; let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i]) n++; return n; });
     assert(datePixels > 50, 'Weekly dates render in the 3D viewer.');
     await page.selectOption('#section-mode', 'transverse'); await page.waitForTimeout(800);
@@ -68,6 +78,8 @@ function cubeStl() {
     await frame.waitForFunction(() => document.getElementById('status').textContent.includes('sólidos visibles'), { timeout: 45000 });
     await frame.waitForFunction(() => document.getElementById('mining-summary').textContent.includes('43.50'));
     assert.equal(await frame.locator('#mining-labels').isChecked(), true);
+    console.log('PRINT VOLUMES', await frame.evaluate(() => window.__weeklyDraw));
+    assert((await frame.evaluate(() => window.__weeklyDraw?.count || 0)) > 0, 'The print renderer draws weekly meshes.');
     console.log('PRINT', await frame.locator('#status').textContent(), await frame.locator('#azimuth').inputValue());
     await page.screenshot({ path: path.join(root, 'tests/print-workspace.png') });
     await frame.click('#mining');
