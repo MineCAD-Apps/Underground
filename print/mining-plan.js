@@ -46,7 +46,7 @@ export function createMiningPlan({ THREE, bridge, getOrigin, invalidate, fit, se
       circle.className = 'work-number'; circle.textContent = item.number;
       row.append(circle, document.createTextNode(item.text)); el('mining-weeks').append(row);
     }
-    el('mining-design-status').textContent = lines.length + ' líneas de diseño disponibles.';
+    el('mining-design-status').textContent = lines.length ? lines.length + ' líneas de diseño disponibles.' : 'No hay líneas de diseño disponibles: el JSON está vacío o todavía no se ha cargado.';
     el('mining-badge').textContent = show ? current.title : '';
     volumes.rebuild(show ? current : null, getOrigin(), el('mining-elevation').value);
     invalidate();

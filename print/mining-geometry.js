@@ -45,6 +45,7 @@ export function sliceLine(points, start, end) {
 }
 export function buildMonthlyPlan(days, lines, month, periods = []) {
   const warnings = [], segments = [], works = [], groups = new Map(), allNames = new Map();
+  if (month && !lines.length) warnings.push('No hay líneas de diseño cargadas. Revisa que plan_diseno.json contenga registros en lineas; un archivo con lineas: [] está vacío.');
   const active = days.filter(day => (day.month || day.date.slice(0, 7)) === month && day.metres > 0);
   const weeks = [...new Set([...active.map(day => day.week), ...periods.filter(p => p.month === month).map(p => p.week)])].sort();
   const legend = weeks.map((week, i) => ({ week, pattern: i % 6, color: WEEK_COLORS[i % WEEK_COLORS.length], text: weekLabel(week, periods.find(p => p.month === month && p.week === week)?.end || active.find(day => day.week === week)?.end), hatch: true }));
@@ -67,7 +68,7 @@ export function buildMonthlyPlan(days, lines, month, periods = []) {
     const total = [...group.weeks.values()].reduce((a, b) => a + b, 0); requested += total;
     const found = byName.get(key) || [];
     if (allNames.get(key).size > 1) { warnings.push(group.name + ': nombre repetido en Excel con distintos ID.'); continue; }
-    if (found.length !== 1) { warnings.push(group.name + (found.length ? ': varias líneas con el mismo nombre.' : ': no tiene 3DPOLY con ese nombre.')); continue; }
+    if (found.length !== 1) { if (lines.length) warnings.push(group.name + (found.length ? ': varias líneas del JSON con el mismo nombre.' : ': no tiene una línea de diseño con ese nombre en el JSON cargado.')); continue; }
     const line = found[0];
     if (!line.visible) { warnings.push(group.name + ': layer apagado/congelado o línea oculta.'); continue; }
     if (line.closed || line.points.length < 2 || !line.points.every(p => p.length === 3 && p.every(Number.isFinite))) { warnings.push(group.name + ': línea cerrada o geometría inválida.'); continue; }

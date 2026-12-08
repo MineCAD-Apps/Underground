@@ -23,8 +23,7 @@ incluir `"planDiseno": "plan_diseno.json"`.
 `EXPORTSTL` exporta también el plan si encuentra líneas dedicadas. Si no las hay,
 conserva el JSON anterior para permitir exportar la topografía desde otro dibujo.
 Si encuentra líneas inválidas o nombres duplicados, informa sus handles y conserva
-el JSON anterior. `EXPORTPLAN` exporta solo el plan, y permite guardar una lista
-vacía para retirarlo expresamente.
+el JSON anterior. `EXPORTPLAN` exporta solo el plan, y conserva el archivo anterior si no encuentra líneas de diseño.
 
 En **Plan semanal**, carga el Excel flexible, indica el año inicial y selecciona
 el mes. Las fechas se toman de los encabezados originales. **Fechas semanales**

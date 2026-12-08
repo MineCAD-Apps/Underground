@@ -21,3 +21,9 @@ const anchor = weeklyAnchors(THREE, plan, origin)[1]; assert.deepEqual(anchor.po
 volume.clear(); assert.equal(volume.group.children.length, 0);
 assert.throws(() => normalizeDesignLines({ lineas: [{ nombre: 'x', vertices: [[0, 0, 0], [null, 1, 2]] }] }));
 console.log('PASS: JSON WCS, avance 3D en orden original, volúmenes por semana y fechas reales.');
+
+const empty = buildMonthlyPlan(values.days, normalizeDesignLines({ lineas: [] }), '2026-12', values.periods);
+assert.equal(empty.warnings.length, 1); assert.match(empty.warnings[0], /JSON|json/); assert.equal(empty.shown, 0);
+const mismatch = buildMonthlyPlan(values.days, [{ ...lines[0], name: 'Otra obra' }], '2026-12', values.periods);
+assert.match(mismatch.warnings[0], /JSON cargado/);
+console.log('PASS: JSON vacío y nombres no coincidentes tienen mensajes diferentes.');
