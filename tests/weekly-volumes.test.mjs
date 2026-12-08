@@ -1,3 +1,5 @@
+import { workbookMonths, monthlyRecord, combinedPlan } from '../print/production-data.js';
+import { catalogFiles, discoverPlans } from '../production-catalog.js';
 import { planFilePeriod } from '../print/plan-file.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -32,3 +34,16 @@ console.log('PASS: JSON vacío y nombres no coincidentes tienen mensajes diferen
 assert.equal(planFilePeriod('Plan_Mensual_2026-12.xlsx'), '2026-12');
 assert.throws(() => planFilePeriod('plan_mensual_2026-13.xlsx'));
 assert.throws(() => planFilePeriod('plan_mensual.xlsx'));
+
+const flexible = { format: 'flexible', weeks: [...periods, {month:1,yearOffset:1,startDay:2,endDay:8,advances:[{name:'Rampa',metres:8}]}] };
+const months = workbookMonths(flexible, 'plan_mensual_2026-12.xlsx');
+assert.deepEqual(months.map(m=>m.period),['2026-12','2027-01']);
+assert.deepEqual(catalogFiles(['plan_mensual_2027-01.xlsx','x.xlsx','plan_mensual_2026-12.xlsx'],'plan_mensual_2026-12.xlsx'),['plan_mensual_2026-12.xlsx','plan_mensual_2027-01.xlsx']);
+const records = months.map(m=>monthlyRecord(flexible,'plan_mensual_2026-12.xlsx',m,lines,'plan_diseno.json'));
+records[0].enabled=true; records[1].enabled=true; records[1].labels=true;
+const combined=combinedPlan(records); assert.equal(combined.shown,38); assert.equal(combined.labelPlans.length,1); assert.equal(combined.works.length,1);
+records[0].enabled=false; assert.equal(combinedPlan(records).shown,8); records[1].enabled=false; assert.equal(combinedPlan(records),null);
+console.log('PASS: años detectados, catálogo de archivos y controles independientes por mes.');
+
+const fallback = await discoverPlans({path:'Santa-María/',planMensual:['plan_mensual_2026-12.xlsx']},async()=>({ok:false,status:403}));
+assert.deepEqual(fallback.files,['plan_mensual_2026-12.xlsx']); assert(fallback.notice);

@@ -1,42 +1,45 @@
-El plan semanal usa líneas de diseño que permanecen ocultas. Los metros del Excel
-se representan como volúmenes 3D semitransparentes, con un color por período real.
+# Plan de producción
 
-En AutoCAD, coloca las 3DPOLY abiertas en `Plan_Diseno` o en layers cuyo nombre
-comience con `Plan_Diseno_` (por ejemplo `Plan_Diseno_Rampas`). Asigna el Xdata
-habitual `LINE_XDATA_FIJOS`: primer texto = nombre de obra, campo 3 = ancho y
-campo 4 = alto. El nombre debe corresponder al Excel; una línea por obra.
-La dirección es la del primer vértice al último. Coordenadas WCS y unidades en metros.
+El árbol izquierdo contiene **Plan de producción → año → mes**. Cada mes
+ofrece **Mostrar plan** y **Mostrar fechas**. La selección se comparte con
+la preparación de impresión y el PDF. Se pueden activar varios meses;
+las fechas solo se dibujan para los meses cuyo plan esté visible.
 
-El exportador actualizado genera `plan_diseno.json` junto a los STL. Sube ese JSON
-a la carpeta de su mina, junto a `models.json`. El visor lo carga automáticamente;
-no requiere agregarlo al listado de sólidos. Opcionalmente, `models.json` puede
-incluir `"planDiseno": "plan_diseno.json"`.
+Los datos se cargan únicamente del repositorio. No se necesitan archivos
+locales ni cambios al formato del Excel. El año inicial se obtiene del nombre
+`plan_mensual_AAAA-MM.xlsx` y los meses con avance se detectan de sus hojas.
+Las fechas semanales conservan los cierres reales del Excel.
 
-```json
-{"version":1,"coordenadas":"WCS","unidades":"m","lineas":[
-  {"id":"779B","nombre":"Rampa Negativa General","layer":"Plan_Diseno_Rampas",
-   "ancho":3.5,"alto":3,"cerrada":false,
-   "vertices":[[428750,2984000,1790],[428850,2984000,1785]]}
-]}
-```
+Sube los archivos a la carpeta de su mina, junto a `models.json`:
 
-`EXPORTSTL` exporta también el plan si encuentra líneas dedicadas. Si no las hay,
-conserva el JSON anterior para permitir exportar la topografía desde otro dibujo.
-Si encuentra líneas inválidas o nombres duplicados, informa sus handles y conserva
-el JSON anterior. `EXPORTPLAN` exporta solo el plan, y conserva el archivo anterior si no encuentra líneas de diseño.
+- `plan_mensual_2026-12.xlsx`: Excel con el año inicial y mes en el nombre.
+- `plan_diseno_2026-12.json`: líneas cuyo origen corresponde a ese mes.
 
-En **Plan semanal**, carga el Excel flexible, indica el año inicial y selecciona
-el mes. Las fechas se toman de los encabezados originales. **Fechas semanales**
-activa las etiquetas verticales de abajo hacia arriba. El plan se comparte entre
-el visor 3D y **Preparar impresión**; cambiar de mina limpia el Excel y las líneas
-de la mina anterior. Cada mes se actualiza el inicio de las líneas en AutoCAD.
+El visor descubre los Excel publicados consultando el catálogo público de GitHub.
+Si no puede consultarlo, usa los archivos declarados en `models.json`. Puedes
+mantener varios con `"planMensual": ["plan_mensual_2026-12.xlsx", "plan_mensual_2027-01.xlsx"]`.
+**Actualizar** vuelve a leer el catálogo y los archivos del repositorio.
+
+El período del Excel más reciente puede utilizar `plan_diseno.json` si no tiene
+JSON fechado. Los demás meses requieren su JSON fechado: se listan con sus
+casillas desactivadas hasta que se publiquen las líneas correspondientes. Para conservar
+correctamente los planes históricos, guarda el JSON de cada mes con su fecha:
+las líneas de diseño cambian de origen al actualizar el avance mensual.
+Santa María ya conserva `plan_diseno_2026-12.json` como copia de diciembre.
+
+## Líneas de diseño
+
+En AutoCAD usa layers `Plan_Diseno` o que comiencen con `Plan_Diseno_`.
+Debe existir una 3DPOLY abierta por obra, con el Xdata habitual
+`LINE_XDATA_FIJOS`: primer texto = nombre, campo 3 = ancho, campo 4 = alto.
+El nombre se coteja con el Excel. La dirección es la del primer vértice al último;
+coordenadas WCS y unidades en metros. Las líneas permanecen ocultas y el avance
+se representa con volúmenes semitransparentes de colores semanales.
+
+`EXPORTPLAN` exporta solo las líneas a `plan_diseno.json`. Para archivarlas,
+renombra la copia publicada a `plan_diseno_AAAA-MM.json`. El exportador conserva
+el JSON anterior si no encuentra líneas o detecta Xdata inválido. `EXPORTSTL`
+también ofrece el modo Plan y mantiene el modo Todo para exportar los sólidos.
 
 Las vistas y el PDF a color utilizan los mismos volúmenes. En blanco y negro se
-conservan patrones distintos por semana para poder distinguirlas sin color.
-
-Para compartir el plan con todos los visitantes, sube el Excel como
-`plan_mensual_AAAA-MM.xlsx` en la misma carpeta de la mina. El visor busca
-el archivo del mes actual automáticamente. Para fijar otro período, agrega
-`"planMensual": "plan_mensual_2026-12.xlsx"` al `models.json` de esa mina.
-El año y mes se toman del nombre; el Excel y el JSON cargan sin seleccionar
-archivos locales. Al cambiar de mina se descartan las transferencias pendientes.
+conservan patrones distintos por semana para distinguirlas sin color.

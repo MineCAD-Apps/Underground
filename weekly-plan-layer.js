@@ -2,58 +2,98 @@ import { planFilePeriod } from './print/plan-file.js';
 import { createMiningPlan } from './print/mining-plan.js';
 import { normalizeDesignLines } from './print/design-lines.js';
 import { readMiningWorkbook } from './print/xlsx-reader.js';
+import { workbookMonths, monthlyRecord } from './print/production-data.js';
+import { discoverPlans } from './production-catalog.js';
 
-export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit, onChange }) {
-  const origin = new THREE.Vector3(); let zone = null, generation = 0, manualRevision = 0;
-  const button = document.createElement('button'); button.id = 'mining'; button.className = 'ctrl-btn'; button.textContent = 'Plan semanal'; button.style.cssText = 'margin:0 10px 10px;width:calc(100% - 20px)';
-  document.getElementById('btn-prepare-print').after(button);
-  const panel = document.createElement('div'); panel.innerHTML = "<dialog id=\"mining-dialog\"><h2>Plan mensual de minado</h2><button id=\"mining-load\" type=\"button\">Cargar Excel</button> <button id=\"load-design\" type=\"button\">Cargar líneas de diseño JSON</button><p id=\"mining-file\"></p><div class=\"mining-top\"><label id=\"mining-year-label\" hidden>Año inicial<input id=\"mining-year\" type=\"number\" min=\"1900\" max=\"2199\" step=\"1\" placeholder=\"Año\" aria-label=\"Año inicial del plan flexible\"></label><label>Mes <select id=\"mining-month\" aria-label=\"Mes del plan\"></select></label><label><span><input id=\"mining-enabled\" type=\"checkbox\"> Mostrar plan</span></label><label><span><input id=\"mining-labels\" type=\"checkbox\"> Fechas semanales</span></label><label>Línea de diseño <select id=\"mining-elevation\"><option value=\"floor\">Al piso de la obra</option><option value=\"center\">Al centro de la obra</option></select></label></div><div id=\"mining-summary\"></div><p id=\"mining-notes\"></p><div id=\"mining-weeks\"></div><ul id=\"mining-warnings\"></ul><div class=\"mining-top\"><button id=\"mining-fit\" type=\"button\">Zoom extent</button><button id=\"mining-close\" type=\"button\">Cerrar</button></div></dialog><span id=\"mining-badge\" hidden></span>"; document.body.append(panel); const designStatus = document.createElement('p'); designStatus.id = 'mining-design-status'; document.getElementById('mining-file').before(designStatus);
-  const style = document.createElement('style'); style.textContent = '#mining-dialog{color:#d8dce2;background:#151c28;border:1px solid #536378;border-radius:6px;width:min(560px,94vw);max-height:90vh;overflow:auto;font:12px Arial;padding:16px}#mining-dialog::backdrop{background:#0008}#mining-dialog h2{font-size:15px}#mining-dialog button,#mining-dialog input,#mining-dialog select{font:inherit;color:inherit;background:#0e1621;border:1px solid #334053;border-radius:3px;padding:5px}#mining-dialog .mining-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}#mining-dialog label{display:flex;align-items:center;gap:4px}#mining-year{width:70px}#mining-summary{margin:12px 0}#mining-weeks>div{display:flex;align-items:center;gap:8px;margin:6px 0}.mining-swatch{display:inline-block;width:28px;height:10px;background:currentColor;opacity:.65}#mining-warnings{color:#f0ba75}'; document.head.append(style);
-  const canvas = document.createElement('canvas'); canvas.id = 'weekly-dates'; canvas.style.cssText = 'position:absolute;pointer-events:none;z-index:5'; const overlay = document.createElement('div'); overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5'; overlay.append(canvas); container.append(overlay);
-  const setStatus = text => { document.getElementById('mining-design-status').textContent = text; };
-  async function choose(accept, load) {
-    const input = document.createElement('input'); input.type = 'file'; input.accept = accept;
-    input.onchange = async () => { const key = generation; try { if (input.files[0]) { manualRevision++; const result = await load(input.files[0]); if (key !== generation) return; result(); } } catch (e) { if (key === generation) setStatus(e.message); } }; input.click();
-  }
-  const plan = createMiningPlan({ THREE, getOrigin: () => origin, invalidate: () => {}, fit, setStatus, onChange,
-    bridge: { postMessage(message) { if (message.type === 'load-mining-plan') choose('.xlsx', async file => { const book = await readMiningWorkbook(file); return () => plan.receive({ type: 'mining-plan', drawing: zone?.path, plan: book }); }); } } });
-  sceneGroup.add(plan.volumes.group);
-  document.getElementById('load-design').onclick = () => choose('.json', async file => { const lines = normalizeDesignLines(JSON.parse(await file.text())); return () => plan.setLines(lines); });
-  return { exportState: plan.exportState, importState: plan.importState,
-    async setZone(value, center) {
-      const token = ++generation, revision = manualRevision; zone = value; plan.volumes.clear();
-      origin.copy(center || new THREE.Vector3()).applyMatrix4(cadToScene.clone().invert());
-      plan.setDrawing(zone?.path || ''); plan.clearLines();
-      if (!zone || !center) return;
-      try {
-        const url = new URL(zone.planDiseno || 'plan_diseno.json', new URL(zone.path, location.href));
-        if (url.origin !== location.origin) throw Error('El plan debe estar en el repositorio de la mina.');
-        const response = await fetch(url, { cache: 'no-store' });
-        if (token !== generation) return;
-        if (response.status === 404) { setStatus('Sube plan_diseno.json a la carpeta de esta mina.'); return; }
-        if (!response.ok) throw Error('No se pudo cargar plan_diseno.json: ' + response.status);
-        const lines = normalizeDesignLines(await response.json()); if (token !== generation) return;
-        plan.setLines(lines); setStatus(lines.length + ' líneas de diseño cargadas automáticamente.'); onChange(plan.exportState());
-      } catch (error) { if (token === generation) setStatus(error.message); }
-      if (token !== generation || revision !== manualRevision) return;
-      const today = new Date();
-      const file = zone.planMensual || 'plan_mensual_' + today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '.xlsx';
-      try {
-        const period = planFilePeriod(file), url = new URL(file, new URL(zone.path, location.href));
-        if (url.origin !== location.origin) throw Error('El Excel debe estar en el repositorio de la mina.');
-        const response = await fetch(url, { cache: 'no-store' });
-        if (response.status === 404 && !zone.planMensual) return;
-        if (!response.ok) throw Error('No se pudo cargar el Excel publicado: ' + response.status);
-        const workbook = await readMiningWorkbook(new File([await response.arrayBuffer()], file.split('/').at(-1)));
-        if (token !== generation || revision !== manualRevision) return;
-        plan.receive({ type: 'mining-plan', drawing: zone.path, plan: workbook, period });
-      } catch (error) { if (token === generation && revision === manualRevision) setStatus(error.message); }
-    },
-    expandBounds(box) { const bounds = plan.bounds(); if (bounds.isEmpty()) return false; box.union(bounds); return true; },
-    draw(camera, rect) {
-      const parent = container.getBoundingClientRect(); canvas.style.left = (rect.left - parent.left) + 'px'; canvas.style.top = (rect.top - parent.top) + 'px';
-      const w = Math.round(rect.width), h = Math.round(rect.height); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-      const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, w, h); plan.drawDates(ctx, camera, w, h, sceneGroup.matrixWorld);
+export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, onChange }) {
+  const origin = new THREE.Vector3(), tree = document.createElement('details');
+  tree.id = 'production-tree'; tree.className = 'model-category';
+  const heading = document.createElement('summary'); heading.textContent = 'Plan de producción';
+  const reload = document.createElement('button'); reload.type = 'button'; reload.className = 'ctrl-btn category-toggle'; reload.textContent = 'Actualizar'; reload.title = 'Actualizar planes desde el repositorio'; heading.append(reload);
+  const body = document.createElement('div'); tree.append(heading, body);
+  const style = document.createElement('style'); style.textContent = '#production-tree .plan-year>summary{padding:8px 16px;cursor:pointer;font-size:12px}#production-tree .plan-month{padding:8px 16px 10px 25px;border-top:1px solid #172332;font-size:11px}#production-tree .plan-month h4{font-size:12px;margin:0 0 7px}#production-tree .plan-toggles{display:flex;flex-wrap:wrap;gap:6px 12px;margin-bottom:6px}#production-tree label{display:flex;align-items:center;gap:4px;cursor:pointer}#production-tree input{accent-color:#00c8ef}#production-tree .plan-info{font-size:10px;color:#aab8ca;line-height:1.5;overflow-wrap:anywhere}#production-tree .plan-warning{color:#f0ba75}#production-tree .plan-week{display:flex;align-items:center;gap:5px;margin:4px 0}#production-tree .plan-swatch{width:18px;height:7px;flex-shrink:0}#production-tree .plan-status{padding:8px 16px;font-size:11px;color:#aab8ca}'; document.head.append(style);
+  const canvas = document.createElement('canvas'); canvas.id = 'weekly-dates'; canvas.style.cssText = 'position:absolute;pointer-events:none';
+  const overlay = document.createElement('div'); overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5'; overlay.append(canvas); container.append(overlay);
+  const view = createMiningPlan({ THREE, getOrigin: () => origin, invalidate: () => {} }); sceneGroup.add(view.volumes.group);
+  let zone = null, generation = 0, plans = [], status = '', notice = '';
+  const preferences = new Map(), yearOpen = new Map();
+  const state = () => ({ drawing: zone?.path || '', plans });
+  function sync() { view.importState(state()); onChange(); }
+  function render() {
+    body.replaceChildren();
+    if (status) { const text = document.createElement('p'); text.className = 'plan-status'; text.textContent = status; body.append(text); }
+    const years = [...new Set(plans.map(p => p.period.slice(0,4)))].sort().reverse();
+    for (const year of years) {
+      const branch = document.createElement('details'); branch.className = 'plan-year'; branch.dataset.year = year;
+      const key = (zone?.path || '') + year; branch.open = yearOpen.get(key) ?? false;
+      branch.ontoggle = () => yearOpen.set(key,branch.open);
+      const label = document.createElement('summary'); label.textContent = year; branch.append(label);
+      for (const record of plans.filter(p => p.period.startsWith(year)).sort((a,b) => a.period.localeCompare(b.period))) {
+        const row = document.createElement('section'); row.className = 'plan-month'; row.dataset.period = record.period;
+        const title = document.createElement('h4'); title.textContent = new Date(record.period+'-01T12:00:00Z').toLocaleDateString('es-MX',{month:'long',timeZone:'UTC'}); row.append(title);
+        const toggles = document.createElement('div'); toggles.className = 'plan-toggles';
+        for (const [property,text] of [['enabled','Mostrar plan'],['labels','Mostrar fechas']]) {
+          const label = document.createElement('label'), input = document.createElement('input'); input.type = 'checkbox'; input.checked = record[property]; input.disabled = record.available === false; input.dataset.control = property;
+          input.setAttribute('aria-label', text + ' ' + record.period);
+          input.onchange = () => { record[property] = input.checked; preferences.set(zone.path+record.period,{enabled:record.enabled,labels:record.labels}); sync(); };
+          label.append(input,document.createTextNode(text)); toggles.append(label);
+        }
+        row.append(toggles);
+        const info = document.createElement('div'); info.className = 'plan-info'; info.textContent = record.plan.matched+' obras · '+record.plan.shown.toFixed(2)+' / '+record.plan.requested.toFixed(2)+' m'; row.append(info);
+        const details = document.createElement('details'), summary = document.createElement('summary'); summary.textContent = 'Leyenda y obras'; details.className = 'plan-info'; details.append(summary);
+        for (const week of record.plan.legend) { const line = document.createElement('div'), swatch = document.createElement('span'); line.className='plan-week'; swatch.className='plan-swatch'; swatch.style.background='#'+week.color.toString(16).padStart(6,'0'); line.append(swatch,document.createTextNode(week.text)); details.append(line); }
+        for (const work of record.plan.works) { const line = document.createElement('div'); line.textContent=work.name; details.append(line); }
+        row.append(details);
+        for (const warning of record.plan.warnings) { const line = document.createElement('div'); line.className='plan-info plan-warning'; line.textContent=warning; row.append(line); }
+        branch.append(row);
+      }
+      body.append(branch);
     }
+    if (!plans.length && !status) { const text=document.createElement('p');text.className='plan-status';text.textContent='No hay planes publicados para esta mina.';body.append(text); }
+    if (notice) {const text=document.createElement('p');text.className='plan-status';text.textContent=notice;body.append(text);}
+  }
+  function url(file) { const result = new URL(file,new URL(zone.path,location.href)); if(result.origin!==location.origin)throw Error('Los planes deben estar en el repositorio de la mina.');return result; }
+  async function json(file, optional = false) {const response=await fetch(url(file),{cache:'no-store'});if(optional && response.status===404)return null;if(!response.ok)throw Error(file+': HTTP '+response.status);return normalizeDesignLines(await response.json());}
+  async function load() {
+    const token=++generation, currentZone=zone; plans=[];notice='';status='Consultando planes publicados…';sync();render();
+    if(!zone){status='';render();return;}
+    reload.disabled=true;
+    try {
+      const catalog=await discoverPlans(zone);if(token!==generation)return;notice=catalog.notice;
+      const latestFilePeriod=catalog.files.map(planFilePeriod).sort().at(-1), lineCache=new Map();
+      function design(file,optional=false){if(!lineCache.has(file))lineCache.set(file,json(file,optional));return lineCache.get(file);}
+      const results=await Promise.allSettled(catalog.files.map(async filename=>{
+        const response=await fetch(url(filename),{cache:'no-store'});if(!response.ok)throw Error(filename+': HTTP '+response.status);
+        const book=await readMiningWorkbook(new File([await response.arrayBuffer()],filename));if(token!==generation)return [];
+        const records=[];
+        for(const month of workbookMonths(book,filename)) {
+          const dated='plan_diseno_'+month.period+'.json';
+          let lines=await design(dated,true), designFile=dated;
+          if(!lines && month.period===latestFilePeriod) {designFile=zone.planDiseno||'plan_diseno.json';lines=await design(designFile);}
+          if(token!==generation)return [];
+          const record=monthlyRecord(book,filename,month,lines||[],designFile);
+          record.available=!!lines;
+          if(!lines)record.plan.warnings=['Falta '+dated+'. Este mes necesita sus propias líneas de diseño para situar el avance.'];
+          records.push(record);
+        }
+        return records;
+      }));
+      if(token!==generation||zone!==currentZone)return;
+      const byMonth=new Map(), errors=[];
+      for(const result of results) {if(result.status==='rejected'){errors.push(result.reason.message);continue;}for(const record of result.value){const previous=byMonth.get(record.period);if(!previous||record.filename.toLowerCase().endsWith(record.period+'.xlsx'))byMonth.set(record.period,record);}}
+      plans=[...byMonth.values()].sort((a,b)=>a.period.localeCompare(b.period));
+      const today=new Date(),now=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');const initial=plans.some(p=>p.period===now && p.available)?now:plans.filter(p=>p.available).at(-1)?.period;
+      for(const record of plans) { Object.assign(record,preferences.get(zone.path+record.period)||{enabled:record.period===initial,labels:false}); if(!record.available)record.enabled=false; }
+      status=errors.join(' ');sync();render();
+    } catch(error){if(token===generation){status=error.message;render();}}
+    finally{if(token===generation)reload.disabled=false;}
+  }
+  reload.onclick=event=>{event.preventDefault();event.stopPropagation();load();};
+  return {
+    tree, exportState:state,
+    setZone(value,center){zone=value;origin.copy(center||new THREE.Vector3()).applyMatrix4(cadToScene.clone().invert());view.setDrawing(zone?.path||'');if(!zone||!center){generation++;plans=[];status='';notice='';sync();render();return;}load();},
+    mount(){document.getElementById('model-list').append(tree);},
+    expandBounds(box){const bounds=view.bounds();if(bounds.isEmpty())return false;box.union(bounds);return true;},
+    draw(camera,rect){const parent=container.getBoundingClientRect();canvas.style.left=(rect.left-parent.left)+'px';canvas.style.top=(rect.top-parent.top)+'px';const w=Math.round(rect.width),h=Math.round(rect.height);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);view.drawDates(ctx,camera,w,h,sceneGroup.matrixWorld);}
   };
 }

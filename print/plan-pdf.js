@@ -203,9 +203,9 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       }
       if (source.grid.enabled) vectorGrid(doc, gridGeometry(THREE, source.id, source.camera, origin, source.width, source.height, source.grid.spacing), source, rect);
       if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
-      if (mining?.labels && !mining.blocked) {
+      if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
         doc.setFontSize(6);
-        for (const anchor of weeklyAnchors(THREE, mining, origin, mining.elevation)) {
+        for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {
           const p = anchor.point.project(source.camera);
           if (p.z < -1 || p.z > 1 || Math.abs(p.x) > .98 || Math.abs(p.y) > .9) continue;
           doc.setTextColor(...rgb(options.monochrome ? 0 : anchor.color));

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v28-plan-publicado';
+const CACHE = 'visor-mina-v29-arbol-produccion';
 
 const PRECACHE = [
   './',
@@ -6,10 +6,12 @@ const PRECACHE = [
   './pointer-navigation.js?v=25',
   './view-layout.js?v=24',
   './section-dual-view.js?v=25',
-  './viewer-print.js?v=26',
-  './weekly-plan-layer.js?v=28',
+  './viewer-print.js?v=29',
+  './weekly-plan-layer.js?v=29',
   './print/design-lines.js',
   './print/plan-file.js',
+  './production-catalog.js',
+  './print/production-data.js',
   './print/weekly-volumes.js',
   './print/align-views.js',
   './print/browser-bridge.js',

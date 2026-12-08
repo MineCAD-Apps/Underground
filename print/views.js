@@ -23,9 +23,7 @@ const views = ['plan', 'profile'].map(id => {
     center: new THREE.Vector3(), halfHeight: 100, distance: 1000, width: 1, height: 1, dirty: true,
     dragging: false, interacting: false, settleTimer: null, hasSize: false };
 });
-const mining = createMiningPlan({ THREE, bridge, getOrigin: () => originCAD, invalidate, fit: zoomExtents,
-  setStatus: text => { el('status').textContent = text; },
-  onChange: state => { if (!receiving && cadSession) parent.postMessage({ type: 'minecad-weekly-update', state }, location.origin); } });
+const mining = createMiningPlan({ THREE, getOrigin: () => originCAD, invalidate });
 let cadSession = null;
 const topography = createTopography({ THREE, getOrigin: () => originCAD });
 const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getVolumeScene: () => mining.volumes.scene, getTopography: () => topography.snapshot(),
@@ -148,9 +146,7 @@ const receive = createCadReceiver({
 if (bridge) {
   bridge.addEventListener('message', event => { try {
     const message = event.data;
-    if (message.type === 'weekly-plan-state') { mining.importState(message.state); return; }
-    if (mining.receive(message)) return;
-    if (message.type === 'design-lines') { if (cadSession && message.session === cadSession) mining.setLines(message.lines); return; }
+    if (message.type === 'weekly-plan-state') { mining.importState(message.state); el('mining-badge').textContent = mining.snapshot()?.title || ''; return; }
     if (message.type === 'topography-lines') { if (cadSession && message.session === cadSession) { topography.setLines(message.lines); if (!receiving) { status(); invalidate(); } } return; }
     receive(message);
   } catch (error) { clear(); cadSession = null; mining.clearLines(); el('status').textContent = error.message; } });

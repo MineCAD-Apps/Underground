@@ -79,42 +79,28 @@ planta abajo. Usa las geometrías que ya cargó el visor, sin descargar otra vez
 los STL. Conserva la visibilidad de los objetos y las curvas de superficie
 cargadas. Ofrece zoom extent, alineación de escala/coordenadas entre vistas,
 azimuth, coordenadas X/Y y cotas Z con separaciones independientes, fondo,
-blanco y negro, Datos, Leyenda, Plan de minado y Exportar PDF. No incluye
+blanco y negro, Datos, Leyenda y Exportar PDF. No incluye
 ningún botón o comando de AutoCAD. «Volver al visor» cierra esta pantalla.
 Los cambios del dibujo o del libro no se publican ni se guardan en GitHub.
 
-Para el plan de minado del visor web:
+El **Plan de producción** se controla desde el árbol izquierdo: año, mes,
+Mostrar plan y Mostrar fechas. Los XLSX y JSON se leen únicamente del repositorio.
+Los años y meses con avance se detectan con el nombre del Excel y sus hojas;
+no hay que modificar el formato. Los controles también actualizan la impresión.
+Consulta [formato de archivos y planes históricos](PLAN_SEMANAL.md).
 
-1. Exporta de AutoCAD las líneas actualizadas mediante LXF-EXPORT del LISP
-   existente. El archivo es minecad_obrasdata.json.
-2. En impresión, abre Plan de minado y Cargar líneas de diseño JSON. Cada
-   registro contiene nombre, ancho, alto y vertices, en coordenadas WCS.
-   También se aceptan name/width/height/points. No se inventan dimensiones.
-3. Carga el Excel flexible semanal: Obra, mes y períodos como «1 al 7».
-   El bloque Ton se omite. Indica Año inicial porque el formato no lo incluye.
-   El archivo con Detalle diario también se admite para compatibilidad.
-4. Selecciona el mes. Se respetan los cierres escritos en el Excel; cada
-   período flexible pertenece completo al mes de su encabezado. Los metros
-   parten del primer vértice actualizado de cada línea, sin acumular meses.
-5. Los achurados usan ancho/alto de diseño; las obras llevan círculos
-   numerados transparentes solo en planta, desplazados fuera del achurado,
-   y su relación de nombres aparece automáticamente en la leyenda.
-
-El navegador procesa XLSX y JSON localmente. No requiere Excel instalado,
-servidor auxiliar, sesión de AutoCAD ni subir esos archivos al repositorio.
-Se necesita un navegador actual compatible con DecompressionStream
-(deflate-raw). Al cambiar de mina se descarga su plan para evitar mezclas.
-Se valida la correspondencia exacta por nombre (ignorando caso/espacios),
-longitud disponible, nombres repetidos y dimensiones. Las obras inválidas se
-omiten con avisos. Los colores por categoría del visor se conservan en la
-impresión; la leyenda manual permite describirlos libremente.
+Se valida la correspondencia por nombre, longitud disponible, nombres repetidos
+y dimensiones. Los avances se representan como volúmenes 3D de colores semanales;
+las fechas pueden mostrarse verticales y los círculos numerados de las obras se
+reservan para planta e impresión. Las leyendas semanales mantienen las fechas
+reales del Excel. El visor no requiere una sesión de AutoCAD ni Excel instalado.
 
 El PDF admite Carta, Tabloide, A3 y ArchD de 90 × 60 cm, una vista por hoja o
 ambas vistas. Mosaico produce exactamente cuatro Carta horizontales (2 × 2)
 con marcas de corte. Imprime al 100% para ensamblar y respetar la escala del
 cuadro. Blanco y negro emplea trazos negros y distintos patrones semanales.
-Los trazos, achurados, retículas y textos son vectoriales; las siluetas de los
-STL se capturan con suavizado a resolución de impresión. Las bibliotecas se
+Los trazos, patrones en blanco y negro, retículas y textos son vectoriales;
+las siluetas y volúmenes a color se capturan con suavizado para imprimir. Las bibliotecas se
 incluyen localmente con sus licencias.
 
 ### Verificación

@@ -25,19 +25,18 @@ function cubeStl() {
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.waitForFunction(()=>document.getElementById('loading-overlay').classList.contains('hidden'),{timeout:60000});
   await page.getByText('Santa-María',{exact:true}).click();
-  await page.waitForFunction(()=>document.getElementById('mining-file').textContent==='plan_mensual_2026-12.xlsx',{timeout:60000});
-  await page.click('#mining');
-  console.log('PUBLICADO',await page.locator('#mining-design-status').textContent(),await page.locator('#mining-summary').textContent());
-  console.log('ADVERTENCIAS',await page.locator('#mining-warnings').textContent());
-  assert.equal(await page.locator('#mining-year').inputValue(),'2026'); assert.equal(await page.locator('#mining-month').inputValue(),'2026-12'); assert(await page.locator('#mining-enabled').isChecked());
-  assert.match(await page.locator('#mining-summary').textContent(),/[1-9]\d* obras/);
-  await page.click('#mining-close'); await page.getByRole('button',{name:'Planta',exact:true}).click();
-  await page.screenshot({path:path.join(root,'tests/published-santa-plan.png')});
+  await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached',timeout:60000});
+  await page.locator('#production-tree>summary').click({position:{x:40,y:12}});
+  await page.locator('#production-tree .plan-year[data-year="2026"]>summary').click();
+  const row=page.locator('#production-tree [data-period="2026-12"]');
+  console.log('PUBLICADO',await row.innerText());
+  await row.locator('[data-control="enabled"]').check();await row.locator('[data-control="labels"]').check();
+  await page.getByRole('button',{name:'Planta',exact:true}).click();await page.screenshot({path:path.join(root,'tests/published-santa-plan.png')});
   await page.click('#btn-prepare-print');const frame=await(await page.waitForSelector('#print-workspace')).contentFrame();
-  await frame.waitForFunction(()=>document.getElementById('mining-file').textContent==='plan_mensual_2026-12.xlsx',{timeout:60000});
-  await frame.click('#mining');console.log('IMPRESION',await frame.locator('#mining-summary').textContent()); await frame.click('#mining-close');
+  await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent.includes('diciembre de 2026'),{timeout:60000});
+  console.log('IMPRESION',await frame.locator('#mining-badge').textContent());
   await page.screenshot({path:path.join(root,'tests/published-santa-print.png')});
   assert.deepEqual(errors,[]);
- } catch(e) { console.error('ESTADO',await page.locator('#mining-design-status').textContent(),await page.locator('#mining-summary').textContent());throw e; }
+ } catch(e) { console.error('ESTADO',await page.locator('#production-tree').textContent());throw e; }
  finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

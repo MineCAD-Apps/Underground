@@ -6,7 +6,7 @@ export function centeredCadPositions(THREE, mesh, inverseCad) {
   return data;
 }
 
-export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, getWeeklyState, onWeeklyState, onEnter, resizeMain }) {
+export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, getWeeklyState, onEnter, resizeMain }) {
   const frame = document.createElement('iframe'); frame.id = 'print-workspace'; frame.title = 'Preparación de impresión MineCAD'; frame.hidden = true;
   container.append(frame); const button = document.getElementById('btn-prepare-print');
   const inverse = cadToScene.clone().invert(); let ready = false, active = false, generation = 0, session = '', lastStyles = '', lastSync = 0;
@@ -52,7 +52,6 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
     if (event.data?.type === 'minecad-print-ready') { ready = true; snapshot(); }
     if (event.data?.type === 'minecad-print-refresh') snapshot();
-    if (event.data?.type === 'minecad-weekly-update' && event.data.state?.drawing === getZone()?.path) onWeeklyState(event.data.state);
     if (event.data?.type === 'minecad-print-close') setActive(false);
   });
   return { get active() { return active; }, refresh: snapshot, refreshWeekly() { if (active && ready) send({ type: 'weekly-plan-state', state: getWeeklyState() }); },

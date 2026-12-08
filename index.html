@@ -678,8 +678,8 @@ import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=25';
-import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=28';
-import { createViewerPrint } from './viewer-print.js?v=26';
+import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=29';
+import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
@@ -908,7 +908,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           name,
           path,
           servicios: j.servicios,
-          planMensual: typeof j.planMensual === 'string' ? j.planMensual : null,
+          planMensual: (typeof j.planMensual === 'string' || Array.isArray(j.planMensual)) ? j.planMensual : null,
           planDiseno: typeof j.planDiseno === 'string' ? j.planDiseno : null,
           superficie: typeof j.superficie === 'string' ? j.superficie : null,
           expanded: {},
@@ -1219,6 +1219,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       });
     });
     modelListEl.appendChild(surfaceLayers.panel);
+    weeklyPlan?.mount();
   }
 
   function updateStats() {
@@ -1791,7 +1792,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
     onChange: () => printWorkspace?.refreshWeekly() });
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
-    getWeeklyState: () => weeklyPlan.exportState(), onWeeklyState: state => weeklyPlan.importState(state),
+    getWeeklyState: () => weeklyPlan.exportState(),
     getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
