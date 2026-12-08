@@ -172,6 +172,7 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
 
   return {
     panel,
+    get printLines() { return (active?.state.layers || []).map(layer => ({ name: layer.nombre, visible: layer.visible, positions: layer.positions, color: 0xb08050 })); },
     setZone(zone, origin) {
       abort?.abort();
       worker?.terminate();

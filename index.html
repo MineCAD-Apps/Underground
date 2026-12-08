@@ -498,7 +498,16 @@
       #tools-panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(280px, 85vw); transform: translateX(110%); transition: transform .2s; box-shadow: -4px 0 20px #0008; }
       #tools-panel.open { transform: translateX(0); }
     }
-  </style>
+
+    #section-reference{position:absolute;inset:0 50% 0 0;border-right:2px solid #5b6c7c;touch-action:none;overflow:hidden;z-index:2}
+    #section-reference canvas{display:block;width:100%;height:100%}.split-caption{position:absolute;top:8px;left:8px;z-index:4;background:#101a27d9;color:#c9d7e5;font:11px Arial;padding:5px;border-radius:4px;pointer-events:none}
+    #section-result-caption{left:calc(50% + 8px)}#canvas-container.has-section-split>canvas{position:absolute;right:0;top:0;width:50%!important;height:100%}
+    [hidden]{display:none!important}#print-workspace{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:20;background:#0d1117}
+    body.print-mode #tools-panel{display:none}
+    body.print-mode #network-controls,body.print-mode #sidebar-controls,body.print-mode #section-controls{display:none}
+    #canvas-container.has-section-split #labels-overlay{left:50%;width:50%}
+    #canvas-container.has-section-split #hud{font-size:10px}#canvas-container.has-section-split #stats-badge{top:auto;bottom:28px}
+</style>
 </head>
 <body>
 
@@ -549,7 +558,7 @@
     <div id="labels-overlay"></div>
   </div>
   <aside id="tools-panel" aria-label="Herramientas del visor">
-    <div class="sidebar-section">Herramientas</div>
+    <div class="sidebar-section">Herramientas</div><button id="btn-prepare-print" type="button" class="ctrl-btn" aria-pressed="false" style="margin:10px;width:calc(100% - 20px)">Preparar impresión</button>
     <div id="network-controls" aria-label="Redes de mina">
       <button class="ctrl-btn network-btn" id="utility-bombeo" type="button" aria-pressed="false">Bombeo</button>
       <button class="ctrl-btn network-btn" id="utility-instalacion-electrica" type="button" aria-pressed="false">Instalación eléctrica</button>
@@ -662,13 +671,16 @@
   </aside>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/LineSegmentsGeometry.js"></script>
+<script src="./vendor/LineMaterial.js"></script>
+<script src="./vendor/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
-import { createSectionControls } from './section-controls.js?v=23';
+import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
+import { createSectionDualView } from './section-dual-view.js?v=24';
+import { createViewerPrint } from './viewer-print.js?v=24';
+import { createSectionControls } from './section-controls.js?v=24';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
 
@@ -698,6 +710,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   /* ═══════════════════════════════════════════════
      THREE SETUP
   ═══════════════════════════════════════════════ */
+  let sectionDual = null, printWorkspace = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0d1117);
@@ -716,7 +729,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   // Grid helper (subtle)
 
   function resize() {
-    const w = container.clientWidth, h = container.clientHeight;
+    const w = Math.max(1, container.clientWidth / (sectionDual?.active ? 2 : 1)), h = container.clientHeight;
     renderer.setSize(w, h, false);
     utilityLayers.setViewport(w, h);
     camera.aspect = w / h;
@@ -752,7 +765,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     pivotLocal.copy(point); pivotWorld.copy(point);
     panX = point.x; panY = point.y; panZ = point.z;
     sectionViewNormal.copy(normal);
-    sectionViewUp.copy(bank ? cadNorth : cadUp);
+    sectionViewUp.copy(bank ? referenceAxes(THREE, profileAzimuth, false).up : cadUp);
     viewMode = 'seccion';
     buildOrthoCamera(); useOrtho = true;
     document.getElementById('btn-perspective').classList.remove('active');
@@ -766,22 +779,20 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       document.getElementById('tools-panel').classList.remove('open');
       document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'false');
     }
-  }, localDelta => {
-    if (viewMode !== 'seccion') return;
-    const worldDelta = localDelta.clone().applyEuler(sceneGroup.rotation);
-    panX += worldDelta.x; panY += worldDelta.y; panZ += worldDelta.z;
-  });
+  }, () => {}, (state, picking) => { if (sectionDual) sectionDual.setState(state, picking); });
   const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView, sectionControls.containsWorld);
   const surfaceLayers = createSurfaceLayers(THREE, sceneGroup, cadToScene, origin => {
     const zone = zones[activeZoneIdx];
     if (!zone.origin) {
       zone.origin = new THREE.Vector3(...origin);
-      sectionControls.setZone(zone.origin);
+      sectionControls.setZone(zone.origin, profileAzimuth);
       utilityLayers.setZone(zone, zone.origin);
     }
     const mode = viewMode;
     fitCamera();
     viewMode = mode;
+    if (sectionDual?.active) sectionDual.setState(sectionControls.state, sectionControls.picking);
+    printWorkspace?.refresh();
     updateViewButtons();
   });
   resize();
@@ -978,7 +989,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     const load = ++zoneLoad;
     activeZoneIdx = idx;
     const zone = zones[idx];
+    profileAzimuth = defaultMineAzimuth(zone.name);
+    document.getElementById('profile-azimuth').value = profileAzimuth;
     zoneLabelEl.textContent = zone.name;
+    printWorkspace?.loading(zone.name);
 
     cancelHold();
     clearMeasure();
@@ -1046,13 +1060,14 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     panX = 0; panY = 0; rotX = 0; rotY = 0; zoom = 1;
     const origin = centerZoneAtOrigin(zone);
     zone.origin = origin;
-    sectionControls.setZone(origin);
+    sectionControls.setZone(origin, profileAzimuth);
 
     if (origin) utilityLayers.setZone(zone, origin);
     surfaceLayers.setZone(zone, origin);
     fitCamera();
     hideLoading();
     renderModelList();
+    printWorkspace?.refresh();
   }
 
   /* ═══════════════════════════════════════════════
@@ -1375,7 +1390,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     activeCamera.updateMatrixWorld(true);
     const d = baseDist / zoom;
     const height = useOrtho ? d * 1.1 : 2 * camera.position.distanceTo(new THREE.Vector3(panX, panY, panZ)) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const scale = height / Math.max(1, container.clientHeight);
+    const scale = height / Math.max(1, renderer.domElement.clientHeight);
     const move = new THREE.Vector3().setFromMatrixColumn(activeCamera.matrixWorld, 0).multiplyScalar(-dx * scale);
     move.addScaledVector(new THREE.Vector3().setFromMatrixColumn(activeCamera.matrixWorld, 1), dy * scale);
     panX += move.x; panY += move.y; panZ += move.z;
@@ -1396,7 +1411,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     heldPivot = false;
     if (pointers.size === 1) {
       gestureMoved = false;
-      if (event.button === 0 && !sectionControls.picking) startHold(event);
+      if (event.button === 0 && !sectionControls.picking && !sectionDual?.active) startHold(event);
     } else {
       cancelHold();
       gestureMoved = true;
@@ -1425,6 +1440,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     } else if (previous.button === 1) {
       panView(dx, dy);
       gestureMoved = true;
+    } else if (sectionDual?.active && !sectionControls.picking) {
+      panView(dx, dy);
     } else if (!heldPivot && !sectionControls.picking) {
       rotY += dx * 0.3;
       rotX += dy * 0.3;
@@ -1458,7 +1475,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   }, { passive: false });
   window.addEventListener('blur', () => { pointers.clear(); cancelHold(); });
   document.getElementById('btn-reset').addEventListener('click', () => {
-    cancelHold(); fitCamera(); autoRotate = false;
+    cancelHold(); fitCamera(); autoRotate = false; if (sectionDual?.active) sectionDual.setState(sectionControls.state, sectionControls.picking);
   });
 
   /* ── CAMERA TYPE ── */
@@ -1466,7 +1483,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   let useOrtho = false;
 
   function buildOrthoCamera() {
-    const w = container.clientWidth, h = container.clientHeight;
+    const w = Math.max(1, container.clientWidth / (sectionDual?.active ? 2 : 1)), h = container.clientHeight;
     const d = baseDist / zoom;
     const aspect = w / h;
     const size = d * 0.55;
@@ -1478,6 +1495,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   function getActiveCamera() { return useOrtho ? orthoCamera : camera; }
 
   document.getElementById('btn-perspective').addEventListener('click', function() {
+    if (sectionDual?.active) sectionControls.setMode('off');
     viewMode = 'libre';
     updateViewButtons();
     useOrtho = false;
@@ -1486,6 +1504,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   });
 
   document.getElementById('btn-ortho').addEventListener('click', function() {
+    if (sectionDual?.active) sectionControls.setMode('off');
     viewMode = 'libre';
     updateViewButtons();
     buildOrthoCamera();
@@ -1501,9 +1520,11 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   }
 
   function selectView(mode) {
+    if (sectionDual?.active) sectionControls.setMode('off');
     cancelHold();
     fitCamera();
     viewMode = mode;
+    if (sectionDual?.active) sectionDual.setState(sectionControls.state, sectionControls.picking);
     buildOrthoCamera();
     useOrtho = true;
     document.getElementById('btn-perspective').classList.remove('active');
@@ -1569,7 +1590,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   }
 
   function getRaycastPoint(clientX, clientY) {
-    const rect = container.getBoundingClientRect();
+    const rect = renderer.domElement.getBoundingClientRect();
     _mouse.x = ((clientX - rect.left) / rect.width)  *  2 - 1;
     _mouse.y = ((clientY - rect.top)  / rect.height) * -2 + 1;
     sceneGroup.updateMatrixWorld(true);
@@ -1730,8 +1751,47 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     if (!labelsOn) { labelsOverlay.innerHTML = ''; _labelMap.clear(); }
   });
 
+  let previousSectionState = null;
+  sectionDual = createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene,
+    getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth, resizeMain: resize,
+    onPick: point => sectionControls.pick(point),
+    onState(state, picking) {
+      if (state.mode === 'off') { if (previousSectionState?.mode !== 'off') { viewMode = 'libre'; updateViewButtons(); } previousSectionState = state; return; }
+      if (printWorkspace?.active) return;
+      const anchor = new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(zones[activeZoneIdx]?.origin || new THREE.Vector3());
+      const changed = !previousSectionState || state.mode !== previousSectionState.mode || state.azimuth !== previousSectionState.azimuth || viewMode !== 'seccion';
+      rotX = rotY = 0; sceneGroup.rotation.set(0, 0, 0); sceneGroup.position.set(0, 0, 0); autoRotate = false;
+      sceneGroup.updateMatrixWorld(true);
+      if (changed) {
+        pivotLocal.copy(anchor); pivotWorld.copy(anchor); panX = anchor.x; panY = anchor.y; panZ = anchor.z;
+        sectionViewNormal.copy(state.mode === 'bank' ? cadUp : new THREE.Vector3(Math.cos(state.azimuth * Math.PI / 180), -Math.sin(state.azimuth * Math.PI / 180), 0).transformDirection(cadToScene));
+        sectionViewUp.copy(state.mode === 'bank' ? referenceAxes(THREE, profileAzimuth, false).up : cadUp);
+        viewMode = 'seccion';
+        const box = new THREE.Box3();
+        for (const model of zones[activeZoneIdx]?.models || []) if (model.mesh && model.visible) box.expandByObject(model.mesh);
+        if (!box.isEmpty()) {
+          const horizontal = sectionViewUp.clone().cross(sectionViewNormal).normalize(), p = new THREE.Vector3(); let half = 1;
+          const aspect = Math.max(.01, renderer.domElement.clientWidth / Math.max(1, container.clientHeight));
+          for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+            p.set(x, y, z).sub(anchor); half = Math.max(half, Math.abs(p.dot(sectionViewUp)), Math.abs(p.dot(horizontal)) / aspect);
+          }
+          zoom = Math.max(.05, Math.min(20, baseDist * .55 / (half * 1.1)));
+        }
+        buildOrthoCamera(); useOrtho = true;
+        document.getElementById('btn-perspective').classList.remove('active'); document.getElementById('btn-ortho').classList.add('active'); updateViewButtons();
+      } else if (previousSectionState) {
+        const delta = new THREE.Vector3(state.point[0] - previousSectionState.point[0], state.point[1] - previousSectionState.point[1], state.point[2] - previousSectionState.point[2]).applyMatrix4(cadToScene);
+        panX += delta.x; panY += delta.y; panZ += delta.z;
+      }
+      previousSectionState = state;
+    }
+  });
+  printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
+    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { sectionControls.setMode('off'); cancelHold(); } });
+
   function animate(timestamp) {
     requestAnimationFrame(animate);
+    if (printWorkspace.active) { printWorkspace.syncStyles(timestamp); return; }
 
 
     sceneGroup.rotation.x = THREE.MathUtils.degToRad(rotX);
@@ -1745,7 +1805,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       camera.up.copy(sectionViewUp);
       camera.position.set(panX, panY, panZ).addScaledVector(sectionViewNormal, d);
     } else if (viewMode === 'planta') {
-      camera.up.copy(cadNorth);
+      camera.up.copy(referenceAxes(THREE, profileAzimuth, false).up);
       camera.position.set(panX, panY, panZ).addScaledVector(cadUp, d);
     } else if (viewMode === 'longitudinal') {
       const azimuth = THREE.MathUtils.degToRad(profileAzimuth);
@@ -1763,7 +1823,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       orthoCamera.up.copy(camera.up);
       orthoCamera.lookAt(panX, panY, panZ);
       // Update ortho frustum size based on zoom
-      const aspect = container.clientWidth / container.clientHeight;
+      const aspect = renderer.domElement.clientWidth / container.clientHeight;
       const size = d * 0.55;
       orthoCamera.left   = -size * aspect;
       orthoCamera.right  =  size * aspect;
@@ -1783,6 +1843,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
 
     sceneGroup.updateMatrixWorld(true);
     sectionContours.render(getActiveCamera(), zones[activeZoneIdx]?.models || [], sectionControls.contourPlanes);
+    sectionDual.render();
     const showPivot = performance.now() < pivotMarkerUntil;
     pivotMarker.hidden = !showPivot;
     if (showPivot) {

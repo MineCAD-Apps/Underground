@@ -1,0 +1,239 @@
+import { gridGeometry, gridLabel } from './coordinate-grid.js';
+import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
+import { projectTopography } from './topography-lines.js';
+import { combineWorkLegend, layoutWorkMarkers } from './work-markers.js';
+
+export const PAPER = { letter: [279.4, 215.9], tabloid: [431.8, 279.4], a3: [420, 297], archd: [900, 600] };
+export function printColor(color, monochrome = false) { return monochrome || color === 0xffffff ? 0x000000 : color; }
+export function applyMonochromePalette(doc) {
+  const draw = doc.setDrawColor.bind(doc), text = doc.setTextColor.bind(doc), fill = doc.setFillColor.bind(doc);
+  doc.setDrawColor = () => draw(0); doc.setTextColor = () => text(0);
+  doc.setFillColor = (...args) => fill(args.every(value => value === 255) ? 255 : 0);
+}
+const rgb = color => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const name = id => id === 'plan' ? 'Vista en planta' : 'Vista longitudinal';
+export function legendLayout(doc, legend, width) {
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.6);
+  function pack(fraction, columns, availableHeight) {
+    const legendWidth = (width - 20) * fraction, columnWidth = (legendWidth - 6) / columns, textWidth = columnWidth - 9;
+    if (textWidth < 20) return null;
+    let column = 0, y = 0; const entries = [];
+    for (const item of legend) {
+      const lines = doc.splitTextToSize(item.text, textWidth), height = Math.max(3.8, lines.length * 2.22 + .8);
+      if (y + height > availableHeight) { column++; y = 0; }
+      if (column >= columns || height > availableHeight) break;
+      entries.push({ item, lines, x: column * columnWidth, y }); y += height;
+    }
+    return { legendWidth, entries, columns, overflow: entries.length < legend.length };
+  }
+  for (const fraction of [.27, .36, .44]) for (let columns = 1; columns <= 4; columns++) {
+    const layout = pack(fraction, columns, 30);
+    if (layout && !layout.overflow) return layout;
+  }
+  return pack(.44, Math.max(1, Math.min(4, Math.floor(((width - 20) * .44 - 6) / 29))), 26);
+}
+export function fitRectangle(source, box, factor) {
+  const scale = factor ?? Math.min(box.w / source.width, box.h / source.height);
+  const w = source.width * scale, h = source.height * scale;
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+function wrapped(doc, text, x, y, width, size, maxLines = 2, align = 'left') {
+  doc.setFontSize(size);
+  const lines = doc.splitTextToSize(String(text || ''), width);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines.at(-1);
+    while (last && doc.getTextWidth(last + '...') > width) last = last.slice(0, -1);
+    lines[maxLines - 1] = last + '...';
+  }
+  doc.text(lines, x, y, { align, lineHeightFactor: 1.12 });
+}
+function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth) {
+  const layout = legendLayout(doc, legend, width);
+  const x = 10, y = height - 50, w = width - 20, h = 40, lw = layout.legendWidth, dx = x + lw, dw = w - lw;
+  doc.setDrawColor(55); doc.setTextColor(25); doc.setLineWidth(.2); doc.rect(x, y, w, h); doc.line(dx, y, dx, y + h);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(5.2); doc.text('LEYENDA', x + 3, y + 5);
+  for (const entry of layout.entries) {
+    const xx = x + 3 + entry.x, yy = y + 9 + entry.y;
+    legendSample(doc, entry.item, xx, yy - 1, 6);
+    doc.setTextColor(25); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.6);
+    doc.text(entry.lines, xx + 8, yy, { lineHeightFactor: 1.12 });
+  }
+  if (layout.overflow) { doc.setFontSize(5.2); doc.text('Leyenda completa en anexo.', x + 3, y + 37); }
+  doc.setDrawColor(55); doc.setLineWidth(.2); doc.line(dx, y + 12, x + w, y + 12); doc.line(dx, y + 21, x + w, y + 21); doc.line(dx, y + 34, x + w, y + 34);
+  doc.setFont('helvetica', 'bold'); wrapped(doc, data.company, dx + dw / 2, y + 6, dw - 6, 10, 2, 'center');
+  wrapped(doc, 'Mina: ' + data.mine + ' · ' + title, dx + dw / 2, y + 16, dw - 6, 7, 2, 'center');
+  for (const [i, label, value] of [[0, 'Dibujó', data.drawn], [1, 'Revisó', data.reviewed], [2, 'Autorizó', data.authorized]]) {
+    const xx = dx + dw * i / 3;
+    if (i) doc.line(xx, y + 21, xx, y + 34);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2); doc.text(label, xx + 2, y + 24.5);
+    wrapped(doc, value, xx + 2, y + 29, dw / 3 - 4, 6.4, 2);
+  }
+  const date = data.date ? data.date.split('-').reverse().join('/') : '';
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2);
+  doc.text('Fecha: ' + date, dx + 2, y + 38);
+  doc.text(scaleText, dx + dw / 2, y + 38, { align: 'center' });
+  doc.text('Azimuth: ' + Number(azimuth.toFixed(2)) + '°', dx + dw - 2, y + 38, { align: 'right' });
+}
+function addLegendAppendix(doc, legend, data, format, width, height) {
+  if (!legendLayout(doc, legend, width).overflow) return;
+  const colWidth = (width - 24) / 2;
+  let column = 0, y = 25;
+  const start = () => {
+    doc.addPage(format, 'landscape'); doc.setTextColor(25); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text(data.company, 12, 12); doc.setFontSize(7); doc.text('Mina: ' + data.mine + ' · Leyenda completa', 12, 19);
+    column = 0; y = 27;
+  };
+  start();
+  for (const item of legend) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2);
+    const lines = doc.splitTextToSize(item.text, colWidth - 18), h = Math.max(6, lines.length * 3.5 + 2);
+    if (y + h > height - 12) { if (column === 0) { column = 1; y = 27; } else start(); }
+    const x = 12 + column * colWidth;
+    legendSample(doc, item, x, y - 1, 8);
+    doc.setTextColor(25); doc.text(lines, x + 11, y); y += h;
+  }
+}
+function northArrow(doc, camera, x, y) {
+  const north = { x: 0, y: 0, z: -1 };
+  const e = camera.matrixWorld.elements;
+  const dx = north.x * e[0] + north.y * e[1] + north.z * e[2];
+  const dy = -(north.x * e[4] + north.y * e[5] + north.z * e[6]);
+  const tx = x - dx * 4, ty = y - dy * 4, hx = x + dx * 4, hy = y + dy * 4;
+  doc.setDrawColor(25); doc.setLineWidth(.35); doc.line(tx, ty, hx, hy);
+  doc.line(hx, hy, hx - dx * 2 + dy, hy - dy * 2 - dx); doc.line(hx, hy, hx - dx * 2 - dy, hy - dy * 2 + dx);
+  doc.setFontSize(8); doc.setTextColor(25); doc.text('N', x, y - 7, { align: 'center' });
+}
+function legendSample(doc, item, x, y, width) {
+  if (item.number != null) {
+    doc.setDrawColor(30); doc.setFillColor(255); doc.setTextColor(30); doc.setLineWidth(.18);
+    doc.circle(x + width / 2, y, 1.4, 'FD'); doc.setFont('helvetica', 'bold'); doc.setFontSize(String(item.number).length > 2 ? 4.5 : 5.6);
+    doc.text(String(item.number), x + width / 2, y, { align: 'center', baseline: 'middle' }); return;
+  }
+  doc.setDrawColor(...rgb(printColor(item.color))); doc.setLineWidth(item.hatch ? .18 : .4);
+  if (!item.hatch) { doc.line(x, y, x + width, y); return; }
+  doc.rect(x, y - 1, width, 2);
+  const polygons = [[[x, y - 1], [x + width, y - 1], [x + width, y + 1], [x, y + 1]]];
+  for (const [a, b] of item.monochrome ? hatchPatternLines(polygons, 1, item.pattern) : hatchLines(polygons, 1)) doc.line(...a, ...b);
+}
+function miningHatch(doc, THREE, mining, source, origin, rect, monochrome) {
+  if (!mining?.segments.length) return;
+  const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation);
+  for (const group of projected) {
+    const polygons = group.polygons.map(poly => poly.map(p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height]));
+    doc.setDrawColor(...rgb(printColor(group.color))); doc.setLineWidth(.2);
+    for (const [a, b] of monochrome ? hatchPatternLines(polygons, 1.5, group.pattern) : hatchLines(polygons, 1.5)) doc.line(...a, ...b);
+  }
+}
+function workMarkers(doc, THREE, mining, source, origin, rect) {
+  if (!mining?.works?.length || source.id !== 'plan') return;
+  const obstacles = projectMiningPlan(THREE, mining.segments, source.camera, origin, rect.w, rect.h, mining.elevation).flatMap(group => group.polygons);
+  const markers = layoutWorkMarkers(THREE, mining.works, source.camera, origin, rect.w, rect.h, { radius: 1.8, gap: .6, elevation: mining.elevation, viewId: source.id, obstacles });
+  doc.setDrawColor(40); doc.setFillColor(40); doc.setLineWidth(.18);
+  for (const marker of markers) if (marker.leader) {
+    const [a, b] = marker.leader; doc.line(rect.x + a[0], rect.y + a[1], rect.x + b[0], rect.y + b[1]);
+    doc.circle(rect.x + marker.anchor[0], rect.y + marker.anchor[1], .35, 'F');
+  }
+  for (const marker of markers) {
+    const x = rect.x + marker.x, y = rect.y + marker.y;
+    doc.circle(x, y, marker.radius, 'S');
+    doc.setTextColor(30); doc.setFont('helvetica', 'bold'); doc.setFontSize(String(marker.number).length > 2 ? 4.7 : 5.6);
+    doc.text(String(marker.number), x, y, { align: 'center', baseline: 'middle' });
+  }
+}
+function vectorGrid(doc, geometry, source, rect) {
+  if (geometry.dense) throw Error('Aumenta la separación de coordenadas antes de exportar.');
+  const sx = rect.w / source.width, sy = rect.h / source.height;
+  doc.setDrawColor(175); doc.setLineWidth(.1);
+  for (const line of geometry.lines) doc.line(rect.x + line.a[0] * sx, rect.y + line.a[1] * sy, rect.x + line.b[0] * sx, rect.y + line.b[1] * sy);
+  const occupied = [];
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
+  for (const line of geometry.lines) {
+    const p = line.axis === 'X' ? (line.a[1] > line.b[1] ? line.a : line.b) : (line.a[0] < line.b[0] ? line.a : line.b);
+    const label = gridLabel(line), w = doc.getTextWidth(label) + 1.4;
+    const x = Math.max(rect.x + .5, Math.min(rect.x + rect.w - w - .5, rect.x + p[0] * sx + 1));
+    const y = Math.max(rect.y + 3, Math.min(rect.y + rect.h - 1, rect.y + p[1] * sy + (p[1] > source.height / 2 ? -1 : 3)));
+    const r = { x, y: y - 2.5, w, h: 3.2 };
+    if (occupied.some(a => r.x < a.x + a.w && r.x + r.w > a.x && r.y < a.y + a.h && r.y + r.h > a.y)) continue;
+    occupied.push(r); doc.setFillColor(255); doc.rect(r.x, r.y, r.w, r.h, 'F'); doc.setTextColor(45); doc.text(label, x + .5, y);
+  }
+}
+function scaleBar(doc, source, rect, box) {
+  const unitsPerMm = (source.camera.right - source.camera.left) / rect.w;
+  const desired = unitsPerMm * 35, power = 10 ** Math.floor(Math.log10(desired));
+  const units = ([5, 2, 1].find(v => v * power <= desired) || 1) * power, w = units / unitsPerMm;
+  const x = box.x + 4, y = box.y + box.h - 4;
+  doc.setDrawColor(30); doc.setTextColor(30); doc.setLineWidth(.25); doc.line(x, y, x + w, y);
+  for (const xx of [x, x + w / 2, x + w]) doc.line(xx, y - 1, xx, y + 1);
+  doc.setFontSize(6.5); doc.text('0', x, y - 1.5); doc.text(Number(units.toPrecision(6)) + ' m', x + w, y - 1.5, { align: 'right' });
+}
+
+// Images are captured by the viewer; all labels, grid lines, legend and title block remain vector PDF elements.
+export async function createPlanPdf({ THREE, jsPDF, data, options, sources, legend, origin, azimuth, capture, mining = null, topography = [] }) {
+  legend = combineWorkLegend(legend, mining?.works);
+  const mosaic = options.layout === 'mosaic', margin = 10;
+  const [width, height] = mosaic ? [(PAPER.letter[0] - margin * 2) * 2, (PAPER.letter[1] - margin * 2) * 2] : PAPER[options.paper] || PAPER.letter;
+  const format = mosaic ? PAPER.letter : [width, height];
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format, compress: true });
+  if (options.monochrome) { applyMonochromePalette(doc); legend = legend.map(item => ({ ...item, color: 0, monochrome: true })); }
+  doc.setProperties({ title: data.mine + ' · Planta y longitudinal', author: data.drawn, creator: 'MineCAD' });
+  if (mosaic) {
+    if (legendLayout(doc, legend, width).overflow) throw Error('La leyenda no cabe en el mosaico de cuatro hojas. Reduce las entradas manuales o usa una hoja mayor.');
+    doc.advancedAPI();
+    doc.beginFormObject(0, 0, width * doc.internal.scaleFactor, height * doc.internal.scaleFactor, new doc.Matrix(1, 0, 0, 1, 0, 0));
+  }
+  const pages = mosaic || options.layout === 'combined' ? [[sources.profile, sources.plan]] : [[sources.profile], [sources.plan]];
+  for (let page = 0; page < pages.length; page++) {
+    if (page) doc.addPage(format, 'landscape');
+    const list = pages[page], available = height - 68, boxH = (available - (list.length - 1) * 4) / list.length;
+    const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: width - 20, h: boxH }));
+    const interiors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
+    const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));
+    const scales = [];
+    for (let i = 0; i < list.length; i++) {
+      const source = list[i], box = boxes[i], rect = fitRectangle(source, interiors[i], factor);
+      const image = await capture(source, rect);
+      doc.addImage(image, 'PNG', rect.x, rect.y, rect.w, rect.h, undefined, 'FAST');
+      for (const group of projectTopography(THREE, topography, source.camera, source.width, source.height, source.id)) {
+        doc.setDrawColor(...rgb(printColor(group.color))); doc.setLineWidth(.18);
+        const at = p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height];
+        for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
+      }
+      if (source.grid.enabled) vectorGrid(doc, gridGeometry(THREE, source.id, source.camera, origin, source.width, source.height, source.grid.spacing), source, rect);
+      miningHatch(doc, THREE, mining, source, origin, rect, options.monochrome);
+      workMarkers(doc, THREE, mining, source, origin, rect);
+      doc.setDrawColor(65); doc.setLineWidth(.15); doc.rect(box.x, box.y, box.w, box.h);
+      doc.setTextColor(25); doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(name(source.id) + (mining ? ' · ' + mining.title : ''), box.x + 3, box.y + 5);
+      if (source.id === 'plan') northArrow(doc, source.camera, box.x + box.w - 12, box.y + 13);
+      scaleBar(doc, source, rect, box);
+      scales.push(Number(((source.camera.right - source.camera.left) * 1000 / rect.w).toFixed(1)));
+    }
+    const title = (list.length === 2 ? 'Vista longitudinal y vista en planta' : name(list[0].id)) + (mining ? ' · ' + mining.title : '');
+    const scaleText = scales.every(n => n === scales[0]) ? 'Escala 1:' + scales[0] : 'Long. 1:' + scales[0] + ' · Planta 1:' + scales[1];
+    titleBlock(doc, data, title, legend, width, height, scaleText, azimuth);
+    doc.setFontSize(6); doc.setTextColor(80); doc.text('Imprimir al 100% para conservar la escala · Coordenadas WCS · Unidades: m', width - 10, height - 5, { align: 'right' });
+    if (mining) doc.text(mining.calendarNote || 'Plan: solo días del mes indicado; semanas de lunes a domingo.', 10, height - 5);
+  }
+  if (mosaic) {
+    doc.endFormObject('plan-mosaic');
+    doc.compatAPI();
+    const [pw, ph] = PAPER.letter, tw = width / 2, th = height / 2;
+    for (let tile = 0; tile < 4; tile++) {
+      if (tile) doc.addPage(PAPER.letter, 'landscape');
+      doc.advancedAPI();
+      const col = tile % 2, row = Math.floor(tile / 2);
+      doc.saveGraphicsState(); doc.rect(margin, margin, tw, th); doc.clip(); doc.discardPath();
+      doc.doFormObject('plan-mosaic', new doc.Matrix(1, 0, 0, 1, margin - col * tw, margin - row * th));
+      doc.restoreGraphicsState();
+      doc.setDrawColor(0); doc.setTextColor(0); doc.setLineWidth(.15);
+      for (const x of [margin, pw - margin]) for (const y of [margin, ph - margin]) {
+        const sx = x === margin ? -1 : 1, sy = y === margin ? -1 : 1;
+        doc.line(x + sx, y, x + sx * 4, y); doc.line(x, y + sy, x, y + sy * 4);
+      }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+      doc.text('Hoja ' + (tile + 1) + '/4 · ' + (row ? 'Inferior' : 'Superior') + ' ' + (col ? 'derecha' : 'izquierda') + ' · Imprimir al 100% y recortar por las marcas', margin, ph - 4);
+      doc.compatAPI();
+    }
+  } else addLegendAppendix(doc, legend, data, format, width, height);
+  return doc;
+}

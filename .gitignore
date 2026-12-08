@@ -1,0 +1,4 @@
+/tests/*.png
+/tests/*.pdf
+/tests/viewer-inline-check.mjs
+/node_modules/

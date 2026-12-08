@@ -49,3 +49,79 @@ o los sólidos visibles, y acompaña los giros del modelo sin recalcularse.
 Mantener presionado Avanzar/Retroceder o Subir/Bajar repite el paso cada
 100 ms, tras una espera inicial de 350 ms. Al soltar, cancelar el gesto,
 cambiar de sección o salir de la ventana se detiene el movimiento.
+
+
+## Vistas divididas e impresión (v24)
+
+Cada carga de mina inicia con su azimuth: Santa María 90° y Unificación
+345°. La planta se gira para que ese rumbo quede horizontal, conservando
+el norte real. Se respeta la conversión CAD Z-arriba → Three.js Y-arriba.
+
+Al activar Secciones se divide el área del visor de izquierda a derecha:
+
+- Transversal: planta de referencia con el azimuth de la mina a la izquierda,
+  con una línea amarilla donde pasa el plano; sección recortada a la derecha.
+- Banco: longitudinal de referencia a la izquierda, con la línea de cota del
+  corte; vista del banco a la derecha.
+
+La referencia muestra la mina completa sin clipping y permite panear/acercar
+con mouse o dos dedos. Doble clic encuadra la referencia. Se puede seleccionar
+el punto de una transversal en la referencia. El panel conserva los límites
+frontal/posterior independientes y avance/retroceso continuo. La cámara del
+corte queda fija de frente; arrastrar panea. Al desactivar el corte se vuelve
+al visor de una sola pantalla. Los botones Planta/Longitudinal/Perspectiva
+salen del corte para mostrar la vista completa.
+
+«Preparar impresión» abre un espacio independiente con longitudinal arriba y
+planta abajo. Usa las geometrías que ya cargó el visor, sin descargar otra vez
+los STL. Conserva la visibilidad de los objetos y las curvas de superficie
+cargadas. Ofrece zoom extent, alineación de escala/coordenadas entre vistas,
+azimuth, coordenadas X/Y y cotas Z con separaciones independientes, fondo,
+blanco y negro, Datos, Leyenda, Plan de minado y Exportar PDF. No incluye
+ningún botón o comando de AutoCAD. «Volver al visor» cierra esta pantalla.
+Los cambios del dibujo o del libro no se publican ni se guardan en GitHub.
+
+Para el plan de minado del visor web:
+
+1. Exporta de AutoCAD las líneas actualizadas mediante LXF-EXPORT del LISP
+   existente. El archivo es minecad_obrasdata.json.
+2. En impresión, abre Plan de minado y Cargar líneas de diseño JSON. Cada
+   registro contiene nombre, ancho, alto y vertices, en coordenadas WCS.
+   También se aceptan name/width/height/points. No se inventan dimensiones.
+3. Carga el Excel flexible semanal: Obra, mes y períodos como «1 al 7».
+   El bloque Ton se omite. Indica Año inicial porque el formato no lo incluye.
+   El archivo con Detalle diario también se admite para compatibilidad.
+4. Selecciona el mes. Se respetan los cierres escritos en el Excel; cada
+   período flexible pertenece completo al mes de su encabezado. Los metros
+   parten del primer vértice actualizado de cada línea, sin acumular meses.
+5. Los achurados usan ancho/alto de diseño; las obras llevan círculos
+   numerados transparentes solo en planta, desplazados fuera del achurado,
+   y su relación de nombres aparece automáticamente en la leyenda.
+
+El navegador procesa XLSX y JSON localmente. No requiere Excel instalado,
+servidor auxiliar, sesión de AutoCAD ni subir esos archivos al repositorio.
+Se necesita un navegador actual compatible con DecompressionStream
+(deflate-raw). Al cambiar de mina se descarga su plan para evitar mezclas.
+Se valida la correspondencia exacta por nombre (ignorando caso/espacios),
+longitud disponible, nombres repetidos y dimensiones. Las obras inválidas se
+omiten con avisos. Los colores por categoría del visor se conservan en la
+impresión; la leyenda manual permite describirlos libremente.
+
+El PDF admite Carta, Tabloide, A3 y ArchD de 90 × 60 cm, una vista por hoja o
+ambas vistas. Mosaico produce exactamente cuatro Carta horizontales (2 × 2)
+con marcas de corte. Imprime al 100% para ensamblar y respetar la escala del
+cuadro. Blanco y negro emplea trazos negros y distintos patrones semanales.
+Los trazos, achurados, retículas y textos son vectoriales; las siluetas de los
+STL se capturan con suavizado a resolución de impresión. Las bibliotecas se
+incluyen localmente con sus licencias.
+
+### Verificación
+
+`npm test` comprueba los azimuths, planos de referencia y transferencia de
+coordenadas sin doble giro. `npm run test:browser` usa Playwright/Chromium,
+servidor temporal 127.0.0.1, y geometría de prueba. Define MINECAD_TEST_EXCEL
+con el libro flexible de referencia. Opcionalmente MINECAD_TEST_ANNUAL prueba
+el libro anterior; MINECAD_TEST_REAL=1 usa los STL reales. Se pueden indicar
+MINECAD_PLAYWRIGHT_MODULE y MINECAD_CHROMIUM_EXECUTABLE si las dependencias
+están instaladas en otra carpeta. Las capturas y PDFs de prueba se ignoran en
+Git y no forman parte de la entrega. No se modifican los libros de entrada.

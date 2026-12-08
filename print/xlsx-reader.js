@@ -1,0 +1,100 @@
+const decoder = new TextDecoder();
+const local = (root, name) => [...root.getElementsByTagNameNS('*', name)];
+const column = cell => (cell.getAttribute('r') || '').replace(/\d+$/, '');
+const iso = date => date.toISOString().slice(0, 10);
+
+export async function readZip(buffer) {
+  const data = new Uint8Array(buffer), view = new DataView(buffer), files = new Map();
+  let end = data.length - 22; const minimum = Math.max(0, data.length - 65557);
+  while (end >= minimum && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < minimum || data.length < 22) throw Error('El archivo no es un libro XLSX válido.');
+  const entries = view.getUint16(end + 10, true); let position = view.getUint32(end + 16, true), total = 0;
+  if (entries > 5000) throw Error('El libro contiene demasiados archivos.');
+  for (let i = 0; i < entries; i++) {
+    if (position + 46 > data.length || view.getUint32(position, true) !== 0x02014b50) throw Error('Directorio XLSX inválido.');
+    const method = view.getUint16(position + 10, true), size = view.getUint32(position + 24, true), compressed = view.getUint32(position + 20, true);
+    const nameLength = view.getUint16(position + 28, true), extra = view.getUint16(position + 30, true), comment = view.getUint16(position + 32, true), offset = view.getUint32(position + 42, true);
+    const name = decoder.decode(data.subarray(position + 46, position + 46 + nameLength)); position += 46 + nameLength + extra + comment;
+    total += size; if (size > 40_000_000 || total > 100_000_000) throw Error('El Excel excede el tamaño admitido.');
+    files.set(name, async () => {
+      if (offset + 30 > data.length || view.getUint32(offset, true) !== 0x04034b50) throw Error('Entrada XLSX inválida.');
+      const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+      if (start + compressed > data.length) throw Error('Archivo XLSX incompleto.');
+      let result = data.subarray(start, start + compressed);
+      if (method === 8) {
+        let stream; try { stream = new Blob([result]).stream().pipeThrough(new DecompressionStream('deflate-raw')); } catch { throw Error('Actualiza el navegador para leer XLSX, o usa Chrome/Edge actual.'); }
+        const reader = stream.getReader(), chunks = []; let length = 0;
+        for (;;) { const { done, value } = await reader.read(); if (done) break; length += value.length; if (length > 40_000_000) { await reader.cancel(); throw Error('Hoja descomprimida demasiado grande.'); } chunks.push(value); }
+        result = new Uint8Array(length); let cursor = 0; for (const chunk of chunks) { result.set(chunk, cursor); cursor += chunk.length; }
+      } else if (method !== 0) throw Error('Compresión XLSX no admitida.');
+      if (result.length !== size) throw Error('Tamaño XLSX inconsistente.'); return decoder.decode(result);
+    });
+  }
+  return files;
+}
+export async function readMiningWorkbook(file) {
+  const files = await readZip(await file.arrayBuffer());
+  async function xml(path) {
+    if (!files.has(path)) throw Error('Falta ' + path + ' en el Excel.');
+    const text = await files.get(path)(); if (/<!DOCTYPE/i.test(text)) throw Error('XML de Excel no permitido.');
+    const doc = new DOMParser().parseFromString(text, 'application/xml'); if (local(doc, 'parsererror').length) throw Error('XML de Excel inválido.'); return doc;
+  }
+  const book = await xml('xl/workbook.xml'), relationships = local(await xml('xl/_rels/workbook.xml.rels'), 'Relationship');
+  const strings = files.has('xl/sharedStrings.xml') ? local(await xml('xl/sharedStrings.xml'), 'si').map(si => local(si, 't').map(t => t.textContent).join('')) : [];
+  const value = cell => {
+    if (!cell) return ''; const type = cell.getAttribute('t'), v = local(cell, 'v')[0]?.textContent;
+    if (type === 'e') throw Error('Error Excel en ' + cell.getAttribute('r') + ': ' + v);
+    if (type === 's') return strings[Number(v)] || '';
+    if (type === 'inlineStr') return local(cell, 't').map(t => t.textContent).join('');
+    if (local(cell, 'f').length && v == null) throw Error('Recalcula y guarda el Excel: falta el resultado de una fórmula.');
+    return v || '';
+  };
+  const readRows = async sheet => {
+    const id = sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = relationships.find(r => r.getAttribute('Id') === id)?.getAttribute('Target'); if (!target) throw Error('Hoja sin relación XLSX.');
+    const path = new URL(target, 'https://xlsx.local/xl/workbook.xml').pathname.slice(1);
+    return local(await xml(path), 'row').map(row => ({ number: Number(row.getAttribute('r')), cells: new Map(local(row, 'c').map(c => [column(c), c])) }));
+  };
+  const number = (text, cell) => { const n = Number(text); if (!text.trim() || !Number.isFinite(n) || n < 0) throw Error('Metros inválidos en ' + cell); return n; };
+  const sheets = local(book, 'sheet'), daily = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'detalle diario');
+  if (daily) {
+    const rows = await readRows(daily), header = rows.find(r => ['Fecha', 'Obra', 'Unidad', 'Cantidad'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
+    if (!header) throw Error('Faltan columnas de Detalle diario.');
+    const cols = Object.fromEntries([...header.cells].map(([key, cell]) => [value(cell).trim(), key])); const days = []; let omittedTonnes = 0;
+    const date1904 = ['1', 'true'].includes(local(book, 'workbookPr')[0]?.getAttribute('date1904'));
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = key => value(row.cells.get(cols[key])).trim(), name = get('Obra'), raw = get('Fecha'); if (!name || !raw) continue;
+      if (get('Unidad').toLowerCase() !== 'm') { omittedTonnes++; continue; }
+      const metres = number(get('Cantidad'), row.number); if (!metres) continue;
+      const date = /^\d+(\.\d+)?$/.test(raw) ? new Date(Date.UTC(1899, 11, 30) + (Number(raw) + (date1904 ? 1462 : 0)) * 86400000) : new Date(raw);
+      if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida en fila ' + row.number);
+      const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+      days.push({ date: iso(date), week: iso(monday), id: get('ID'), name, metres });
+    }
+    return { filename: file.name, days, omittedTonnes, format: 'daily' };
+  }
+  const candidates = [], months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  for (const sheet of sheets) {
+    const rows = await readRows(sheet), header = rows.find(r => [...r.cells.values()].some(c => value(c).trim().toLowerCase() === 'obra')); if (!header) continue;
+    const nameColumn = [...header.cells].find(([, c]) => value(c).trim().toLowerCase() === 'obra')[0];
+    const monthRow = rows.find(r => r.number === header.number - 2), dateRow = rows.find(r => r.number === header.number - 1); if (!monthRow || !dateRow) continue;
+    const columns = [], weeks = []; let previousMonth = 0, previousDay = 0, yearOffset = 0;
+    for (const [col, cell] of [...monthRow.cells].sort(([a], [b]) => a.length - b.length || a.localeCompare(b))) {
+      const month = months.findIndex(m => value(cell).trim().toLowerCase().startsWith(m)) + 1; if (!month) continue;
+      const match = value(dateRow.cells.get(col)).trim().match(/^(\d{1,2})\s+al\s+(\d{1,2})$/i); if (!match) throw Error('Período semanal inválido en columna ' + col);
+      const startDay = Number(match[1]), endDay = Number(match[2]); if (startDay < 1 || startDay > 31 || endDay < 1 || endDay > 31) throw Error('Día semanal inválido.');
+      if (month < previousMonth) yearOffset++; if (month === previousMonth && startDay <= previousDay) throw Error('Semanas repetidas o fuera de orden.');
+      weeks.push({ month, yearOffset, startDay, endDay, advances: [] }); columns.push(col); previousMonth = month; previousDay = startDay;
+    }
+    if (!weeks.length) continue; let omittedTonnes = 0;
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = col => value(row.cells.get(col)).trim(), name = get(nameColumn);
+      if (columns.some(col => /^(ton|toneladas|t)$/i.test(get(col)))) { omittedTonnes = rows.filter(r => r.number > row.number && value(r.cells.get(nameColumn)).trim()).length; break; }
+      if (!name || /^TOTAL(?:\s|$)/i.test(name)) continue;
+      columns.forEach((col, i) => { const raw = get(col); if (raw) weeks[i].advances.push({ id: 'fila-' + row.number, name, metres: number(raw, col + row.number) }); });
+    }
+    candidates.push({ filename: file.name, days: [], omittedTonnes, format: 'flexible', weeks });
+  }
+  if (candidates.length !== 1) throw Error(candidates.length ? 'Usa un archivo de plan flexible con una sola mina.' : 'No se encontró el formato flexible Obra / Mes / inicio al fin.');
+  return candidates[0];
+}

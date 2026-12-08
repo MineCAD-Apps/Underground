@@ -62,7 +62,7 @@ export function bindSectionRepeat(button, move, onStart = () => {}) {
   return stop;
 }
 
-export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick, onMove = () => {}) {
+export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick, onMove = () => {}, onChange = () => {}) {
   const root = document.getElementById('section-controls');
   const field = name => document.getElementById('section-' + name);
   let origin = null;
@@ -101,6 +101,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
       : bank ? `Banco en Z ${state.point[2].toFixed(2)}. Límites en metros respecto a esta cota.`
       : 'Lado + a la derecha del azimuth; lado − a la izquierda. Distancias en metros.';
     update();
+    onChange({ ...state, point: [...state.point] }, picking);
   }
 
   function stopPicking() {
@@ -171,13 +172,16 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   refresh();
   return {
     update, containsWorld,
+    get state() { return { ...state, point: [...state.point] }; },
+    setMode(mode) { stopMovement(); stopPicking(); state.mode = mode; field('mode').value = mode; refresh(); },
     get contourPlanes() { return picking || !field('highlight').checked ? [] : localPlanes; },
     get picking() { return picking; },
-    setZone(nextOrigin) {
+    setZone(nextOrigin, azimuth = 90) {
       stopMovement();
       stopPicking();
       origin = nextOrigin?.clone() || null;
       state.mode = 'off';
+      state.azimuth = azimuth; field('azimuth').value = azimuth;
       field('mode').value = 'off';
       if (origin) {
         state.point = origin.clone().applyMatrix4(cadToScene.clone().invert()).toArray();

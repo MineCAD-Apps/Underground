@@ -1,20 +1,41 @@
-const CACHE = 'visor-mina-v23-avance-continuo';
+const CACHE = 'visor-mina-v24-secciones-impresion';
 
 const PRECACHE = [
   './',
   './index.html',
+  './view-layout.js?v=24',
+  './section-dual-view.js?v=24',
+  './viewer-print.js?v=24',
+  './print/align-views.js',
+  './print/browser-bridge.js',
+  './print/cad-receiver.js',
+  './print/coordinate-grid.js',
+  './print/index.html',
+  './print/legend-editor.js',
+  './print/mining-geometry.js',
+  './print/mining-plan.js',
+  './print/plan-pdf.js',
+  './print/plan-tools.js',
+  './print/silhouette-renderer.js',
+  './print/topography-lines.js',
+  './print/views.js',
+  './print/work-markers.js',
+  './print/xlsx-reader.js',
+  './print/vendor/jspdf.umd.min.js',
+  './print/vendor/three.min.js',
+
   './logo-minecad.png',
   './manifest.json',
   './zones.json',
   './utility-layers.js?v=19',
-  './section-controls.js?v=23',
+  './section-controls.js?v=24',
   './section-contours.js?v=22',
   './surface-layers.js?v=21',
   './surface-worker.js?v=13',
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js'
+  './vendor/three.min.js',
+  './vendor/LineSegmentsGeometry.js',
+  './vendor/LineMaterial.js',
+  './vendor/LineSegments2.js'
 ];
 
 self.addEventListener('install', event => {
