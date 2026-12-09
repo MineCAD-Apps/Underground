@@ -678,6 +678,7 @@ import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=25';
+import { createAnnualProjects } from './annual-projects.js?v=30';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=29';
 import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
@@ -710,7 +711,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   /* ═══════════════════════════════════════════════
      THREE SETUP
   ═══════════════════════════════════════════════ */
-  let sectionDual = null, printWorkspace = null, weeklyPlan = null;
+  let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0d1117);
@@ -908,6 +909,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           name,
           path,
           servicios: j.servicios,
+          planAnual: typeof j.planAnual === 'string' ? j.planAnual : null,
+          proyectosDiseno: typeof j.proyectosDiseno === 'string' ? j.proyectosDiseno : null,
           planMensual: (typeof j.planMensual === 'string' || Array.isArray(j.planMensual)) ? j.planMensual : null,
           planDiseno: typeof j.planDiseno === 'string' ? j.planDiseno : null,
           superficie: typeof j.superficie === 'string' ? j.superficie : null,
@@ -1002,6 +1005,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     sceneGroup.position.set(0, 0, 0);
     pivotLocal.set(0, 0, 0);
     pivotWorld.set(0, 0, 0);
+    annualProjects?.setZone(null,null);
     weeklyPlan?.setZone(null, null);
     utilityLayers.setZone(null);
     surfaceLayers.setZone(null);
@@ -1066,6 +1070,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     sectionControls.setZone(origin, profileAzimuth);
 
     weeklyPlan?.setZone(zone, origin);
+    annualProjects?.setZone(zone,origin);
     if (origin) utilityLayers.setZone(zone, origin);
     surfaceLayers.setZone(zone, origin);
     fitCamera();
@@ -1108,19 +1113,22 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       const models = zone.models.filter(model => model.category === category.key);
       const section = document.createElement('details');
       section.className = 'model-category';
+      section.dataset.category=category.key;
       section.open = Boolean(zone.expanded[category.key]);
       const summary = document.createElement('summary');
-      summary.textContent = category.label + ' (' + models.length + ')';
+      const designCount=category.key==='proyectos'?(annualProjects?.designCount||0):0;
+      summary.textContent = category.label + ' (' + (models.length+designCount) + ')';
       const toggleAll = document.createElement('button');
       toggleAll.type = 'button';
       toggleAll.className = 'ctrl-btn category-toggle';
-      const anyVisible = models.some(model => model.visible);
+      const anyVisible = models.some(model => model.visible) || (category.key==='proyectos' && annualProjects?.visible && designCount>0);
       toggleAll.textContent = anyVisible ? 'Apagar todo' : 'Encender todo';
-      toggleAll.disabled = models.length === 0;
+      toggleAll.disabled = models.length === 0 && designCount === 0;
       toggleAll.setAttribute('aria-label', toggleAll.textContent + ' en ' + category.label);
       toggleAll.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
+        if(category.key==='proyectos')annualProjects?.setVisible(!anyVisible);
         models.forEach(model => {
           model.visible = !anyVisible;
           if (model.mesh) model.mesh.visible = model.visible;
@@ -1220,6 +1228,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     });
     modelListEl.appendChild(surfaceLayers.panel);
     weeklyPlan?.mount();
+    annualProjects?.mount();
   }
 
   function updateStats() {
@@ -1315,6 +1324,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     }));
     hasAny = surfaceLayers.expandBounds(box) || hasAny;
     hasAny = weeklyPlan?.expandBounds(box) || hasAny;
+    hasAny = annualProjects?.expandBounds(box) || hasAny;
     if (!hasAny) return;
 
     const center = new THREE.Vector3();
@@ -1791,12 +1801,14 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   });
   weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
     onChange: () => printWorkspace?.refreshWeekly() });
+  annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:renderModelList,onAnimationMode:value=>weeklyPlan.setSuppressed(value)});
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
     getWeeklyState: () => weeklyPlan.exportState(),
-    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { sectionControls.setMode('off'); cancelHold(); } });
+    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
     requestAnimationFrame(animate);
+    annualProjects.update(timestamp);
     if (printWorkspace.active) { printWorkspace.syncStyles(timestamp); return; }
 
 

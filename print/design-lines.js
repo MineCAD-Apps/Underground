@@ -6,6 +6,6 @@ export function normalizeDesignLines(data) {
     const points = item.vertices || item.points, name = item.nombre || item.name;
     if (typeof name !== 'string' || !name.trim() || !Array.isArray(points) || points.length < 2 || points.some(p => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))) throw Error('Obra o vértices inválidos en registro ' + (i + 1));
     const closed = Boolean(item.cerrada || item.closed) || (points.length > 2 && points[0].every((v, k) => Math.abs(v - points.at(-1)[k]) < 1e-6));
-    return { id: String(item.id || i), name, layer: item.layer || name, width: Number(item.ancho ?? item.width), height: Number(item.alto ?? item.height), points, closed, visible: item.visible !== false };
+    return { id: String(item.id || i), type: String(item.tipo || item.type || '').trim().toUpperCase(), category: item.categoria || item.category || '', workId: item.idObra || item.id_obra || item.workId || null, name, layer: item.layer || name, width: Number(item.ancho ?? item.width), height: Number(item.alto ?? item.height), points, closed, visible: item.visible !== false };
   });
 }

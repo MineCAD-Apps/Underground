@@ -1,5 +1,7 @@
 # Visor-mina
 
+[Proyectos completos, revisión y Gantt del Excel anual](PROYECTOS_ANUALES.md).
+
 Plan mensual con líneas de diseño exportadas desde AutoCAD: [formato y uso](PLAN_SEMANAL.md).
 
 ## Superficie

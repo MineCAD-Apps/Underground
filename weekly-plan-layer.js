@@ -92,6 +92,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
   reload.onclick=event=>{event.preventDefault();event.stopPropagation();load();};
   return {
     tree, exportState:state,
+    setSuppressed(value){view.volumes.group.visible=!value;canvas.hidden=value;},
     setZone(value,center){zone=value;origin.copy(center||new THREE.Vector3()).applyMatrix4(cadToScene.clone().invert());view.setDrawing(zone?.path||'');if(!zone||!center){generation++;plans=[];status='';notice='';sync();render();return;}load();},
     mount(){document.getElementById('model-list').append(tree);},
     expandBounds(box){const bounds=view.bounds();if(bounds.isEmpty())return false;box.union(bounds);return true;},

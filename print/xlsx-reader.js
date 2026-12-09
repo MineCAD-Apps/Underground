@@ -32,7 +32,7 @@ export async function readZip(buffer) {
   }
   return files;
 }
-export async function readMiningWorkbook(file) {
+export async function readMiningWorkbook(file, options = {}) {
   const files = await readZip(await file.arrayBuffer());
   async function xml(path) {
     if (!files.has(path)) throw Error('Falta ' + path + ' en el Excel.');
@@ -57,6 +57,26 @@ export async function readMiningWorkbook(file) {
   };
   const number = (text, cell) => { const n = Number(text); if (!text.trim() || !Number.isFinite(n) || n < 0) throw Error('Metros inválidos en ' + cell); return n; };
   const sheets = local(book, 'sheet'), daily = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'detalle diario');
+  let activities = null;
+  const date1904 = ['1', 'true'].includes(local(book, 'workbookPr')[0]?.getAttribute('date1904'));
+  const excelDate = raw => {
+    if (!raw) return null;
+    const date = /^\d+(\.\d+)?$/.test(raw) ? new Date(Date.UTC(1899,11,30)+(Number(raw)+(date1904?1462:0))*86400000) : new Date(raw);
+    if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida: '+raw);
+    return iso(date);
+  };
+  if (options.annual) {
+    const program = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'programa');
+    if (!program || !daily) throw Error('El plan anual requiere las hojas Programa y Detalle diario.');
+    const rows = await readRows(program), header = rows.find(r => ['ID','Obra','Unidad','Inicio','Fin','Predecesoras y regla'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
+    if (!header) throw Error('Faltan las columnas ID, Obra, Unidad, Inicio, Fin y Predecesoras y regla en Programa.');
+    const cols = Object.fromEntries([...header.cells].map(([key,c]) => [value(c).trim(),key])); activities = [];
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = label => value(row.cells.get(cols[label])).trim(), id = get('ID'), name = get('Obra');
+      if (!id || !name || (!get('Unidad') && !get('Inicio') && !get('Fin')) || /^TOTAL(?:\s|$)/i.test(id)) continue;
+      activities.push({id,name,unit:get('Unidad').toLowerCase(),type:get('Tipo'),start:excelDate(get('Inicio')),end:excelDate(get('Fin')),rule:get('Predecesoras y regla')});
+    }
+  }
   if (daily) {
     const rows = await readRows(daily), header = rows.find(r => ['Fecha', 'Obra', 'Unidad', 'Cantidad'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
     if (!header) throw Error('Faltan columnas de Detalle diario.');
@@ -71,7 +91,7 @@ export async function readMiningWorkbook(file) {
       const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
       days.push({ date: iso(date), week: iso(monday), id: get('ID'), name, metres });
     }
-    return { filename: file.name, days, omittedTonnes, format: 'daily' };
+    return { filename: file.name, days, omittedTonnes, format: 'daily', ...(activities ? {activities} : {}) };
   }
   const candidates = [], months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   for (const sheet of sheets) {
