@@ -30,7 +30,7 @@ function cubeStl() {
  try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.waitForFunction(()=>document.querySelector('#annual-projects .annual-status')?.textContent.includes('listas'),{timeout:60000});
-  await page.locator('[data-category="proyectos"]>summary').click({position:{x:30,y:12}});
+  await page.locator('#production-tree>summary').click({position:{x:30,y:12}});
   assert((await page.locator('#annual-projects .annual-status').textContent()).includes('36 líneas faltantes'));
   designsPublished=true;await page.click('.annual-refresh');await page.waitForFunction(()=>document.querySelector('#annual-projects .annual-status').textContent.includes('1 listas'));
   console.log('REVISION',await page.locator('#annual-projects .annual-status').textContent());

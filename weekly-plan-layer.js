@@ -10,7 +10,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
   tree.id = 'production-tree'; tree.className = 'model-category';
   const heading = document.createElement('summary'); heading.textContent = 'Plan de producción';
   const reload = document.createElement('button'); reload.type = 'button'; reload.className = 'ctrl-btn category-toggle'; reload.textContent = 'Actualizar'; reload.title = 'Actualizar planes desde el repositorio'; heading.append(reload);
-  const body = document.createElement('div'); tree.append(heading, body);
+  const body = document.createElement('div'); body.id = 'production-months'; tree.append(heading, body);
   const style = document.createElement('style'); style.textContent = '#production-tree .plan-year>summary{padding:8px 16px;cursor:pointer;font-size:12px}#production-tree .plan-month{padding:8px 16px 10px 25px;border-top:1px solid #172332;font-size:11px}#production-tree .plan-month h4{font-size:12px;margin:0 0 7px}#production-tree .plan-toggles{display:flex;flex-wrap:wrap;gap:6px 12px;margin-bottom:6px}#production-tree label{display:flex;align-items:center;gap:4px;cursor:pointer}#production-tree input{accent-color:#00c8ef}#production-tree .plan-info{font-size:10px;color:#aab8ca;line-height:1.5;overflow-wrap:anywhere}#production-tree .plan-warning{color:#f0ba75}#production-tree .plan-week{display:flex;align-items:center;gap:5px;margin:4px 0}#production-tree .plan-swatch{width:18px;height:7px;flex-shrink:0}#production-tree .plan-status{padding:8px 16px;font-size:11px;color:#aab8ca}'; document.head.append(style);
   const canvas = document.createElement('canvas'); canvas.id = 'weekly-dates'; canvas.style.cssText = 'position:absolute;pointer-events:none';
   const overlay = document.createElement('div'); overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5'; overlay.append(canvas); container.append(overlay);
@@ -21,6 +21,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
   function sync() { view.importState(state()); onChange(); }
   function render() {
     body.replaceChildren();
+    const monthHeading = document.createElement('p'); monthHeading.className='plan-status'; monthHeading.textContent='Planes mensuales'; body.append(monthHeading);
     if (status) { const text = document.createElement('p'); text.className = 'plan-status'; text.textContent = status; body.append(text); }
     const years = [...new Set(plans.map(p => p.period.slice(0,4)))].sort().reverse();
     for (const year of years) {
@@ -49,7 +50,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       }
       body.append(branch);
     }
-    if (!plans.length && !status) { const text=document.createElement('p');text.className='plan-status';text.textContent='No hay planes publicados para esta mina.';body.append(text); }
+    if (!plans.length && !status) { const text=document.createElement('p');text.className='plan-status';text.textContent='No hay planes mensuales publicados para esta mina.';body.append(text); }
     if (notice) {const text=document.createElement('p');text.className='plan-status';text.textContent=notice;body.append(text);}
   }
   function url(file) { const result = new URL(file,new URL(zone.path,location.href)); if(result.origin!==location.origin)throw Error('Los planes deben estar en el repositorio de la mina.');return result; }

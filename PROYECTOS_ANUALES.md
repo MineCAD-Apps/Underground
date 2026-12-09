@@ -1,6 +1,6 @@
 # Proyectos por líneas y animación anual
 
-En la categoría **Proyectos** aparecen **Revisión de proyectos** y **Gantt**.
+En **Plan de producción → Plan anual** aparecen **Revisión de proyectos** y **Gantt**.
 El Excel es la fuente de actividades, fechas, precedencias y metros por día.
 El visor no arma ni reprograma el plan. Reproduce la programación publicada.
 
