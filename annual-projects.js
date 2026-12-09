@@ -1,7 +1,7 @@
 import { readMiningWorkbook } from './print/xlsx-reader.js?v=30';
 import { normalizeDesignLines } from './print/design-lines.js?v=30';
 import { reviewProjects, dayNumber, dayDate } from './project-schedule.js';
-import { createProjectAnimation } from './project-animation.js?v=32';
+import { createProjectAnimation } from './project-animation.js?v=33';
 const labels={lista:'Lista',faltante:'Falta línea',duplicada:'Nombre / ID duplicado',geometria:'Geometría inválida',dimensiones:'Falta ancho o alto en Xdata',sin_avance:'Sin metros programados',solo_gantt:'Solo Gantt (unidad distinta de metros)'};
 export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMode,onModelsChange=()=>{}}) {
   const graphics=createProjectAnimation(THREE,sceneGroup),panel=document.createElement('div');panel.id='annual-projects';

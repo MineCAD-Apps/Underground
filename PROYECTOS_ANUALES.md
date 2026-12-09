@@ -37,8 +37,11 @@ líneas completas.
 4. Pulsa **Actualizar proyectos** en el visor. Puedes completar las líneas
    de una por una; las obras listas se animan aunque falten otras.
 
-La sección CP es circular (diámetro = alto); las demás son rectangulares
-(ancho × alto), centradas en el eje de diseño como en el planificador original.
+La sección CP es circular (diámetro = alto) y conserva la línea como eje central.
+Las demás son de tipo túnel, con piso plano y esquinas superiores redondeadas;
+la línea de diseño representa el centro del piso. El ancho y alto totales se
+conservan, y el radio visual de las esquinas es un cuarto de la menor dimensión.
+La tapa del frente animado usa el mismo perfil.
 El tipo de obra también se exporta del Xdata.
 
 El JSON usa WCS y metros, con la misma estructura `lineas`, `nombre`,
