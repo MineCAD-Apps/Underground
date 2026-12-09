@@ -1,9 +1,10 @@
-const CACHE = 'visor-mina-v34-velocidad-animacion';
+const CACHE = 'visor-mina-v35-orbit-roca';
 
 const PRECACHE = [
   './',
   './index.html',
-  './pointer-navigation.js?v=25',
+  './pointer-navigation.js?v=35',
+  './rock-material.js?v=35',
   './view-layout.js?v=24',
   './section-dual-view.js?v=25',
   './viewer-print.js?v=29',

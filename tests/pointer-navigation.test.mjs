@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { pointerZoomDelta } from '../pointer-navigation.js';
+import { pointerZoomDelta, viewCenterPivot } from '../pointer-navigation.js';
 const THREE = createRequire(import.meta.url)('../vendor/three.min.js');
 for (const perspective of [false, true]) for (const direction of [new THREE.Vector3(.6, .4, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(.9659, 0, -.2588)]) for (const factor of [.1, .9, 1.1, 4]) {
   const rect = { left: 257, top: 48, width: 494, height: 902 }, aspect = rect.width / rect.height, distance = 1200;
@@ -20,3 +20,18 @@ for (const perspective of [false, true]) for (const direction of [new THREE.Vect
   }
 }
 console.log('PASS: zoom al puntero sin deriva en planta, longitudinal, sección y perspectiva, con viewport desplazado.');
+for (const angles of [[0,0,0],[.4,1.3,0],[-.8,-2,0]]) {
+  const group = new THREE.Group(); group.rotation.set(...angles); group.position.set(42,-18,93);
+  const sample = new THREE.Vector3(-12,23,51), center = new THREE.Vector3(100,27,-64);
+  group.updateMatrixWorld(true);
+  const before = group.localToWorld(sample.clone());
+  const pivot = viewCenterPivot(THREE,group,center);
+  group.position.copy(pivot.world).sub(pivot.local.clone().applyEuler(group.rotation));
+  group.updateMatrixWorld(true);
+  assert(group.localToWorld(sample.clone()).distanceTo(before)<1e-9,'Changing the orbit center must not move geometry');
+  group.rotation.x+=.5;group.rotation.y-=.3;
+  group.position.copy(pivot.world).sub(pivot.local.clone().applyEuler(group.rotation));
+  group.updateMatrixWorld(true);
+  assert(group.localToWorld(pivot.local.clone()).distanceTo(center)<1e-9,'The new view center stays fixed during orbit');
+}
+console.log('PASS: pivote en el centro de la vista sin saltos después de giros y paneos.');

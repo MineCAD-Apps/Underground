@@ -554,7 +554,7 @@
       modelos: <span id="stat-models">0</span> &nbsp;|&nbsp;
       triángulos: <span id="stat-tris">0</span>
     </div>
-    <div id="hud">Arrastra para girar · Rueda presionada o dos dedos para panear · Mantén pulsado para fijar pivote</div>
+    <div id="hud">Arrastra para girar · Rueda presionada o dos dedos para panear · Pivote automático al navegar · Mantén pulsado para elegir pivote</div>
     <div id="labels-overlay"></div>
   </div>
   <aside id="tools-panel" aria-label="Herramientas del visor">
@@ -583,6 +583,10 @@
         </button>
       </div>
 
+      <div class="ctrl-row">
+        <button class="ctrl-btn" id="btn-rock" type="button" aria-pressed="false" title="Relieve de roca generado sin imágenes">Roca</button>
+        <button class="ctrl-btn" id="btn-shadows" type="button" aria-pressed="false" title="Sombras suaves en modo roca">Sombras</button>
+      </div>
       <!-- Fila 3: Perspectiva / Ortográfica / Restablecer -->
       <div class="ctrl-row">
         <button class="ctrl-btn" id="btn-perspective" title="Perspectiva">
@@ -675,7 +679,8 @@
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
-import { pointerZoomDelta } from './pointer-navigation.js?v=25';
+import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
+import { createRockMaterial } from './rock-material.js?v=35';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=25';
 import { createAnnualProjects } from './annual-projects.js?v=34';
@@ -715,6 +720,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0d1117);
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const scene  = new THREE.Scene();
@@ -726,6 +732,42 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   dir1.position.set(1, 2, 3); scene.add(dir1);
   const dir2 = new THREE.DirectionalLight(0x88ccff, 0.35);
   dir2.position.set(-2, -1, -2); scene.add(dir2);
+
+  // Camera fill keeps the near side readable while the key light models relief.
+  const viewFill = new THREE.DirectionalLight(0xfff3df, .3);
+  scene.add(viewFill, viewFill.target);
+  dir1.shadow.mapSize.set(2048, 2048);
+  dir1.shadow.bias = -.00015;
+  dir1.shadow.normalBias = .12;
+  scene.add(dir1.target);
+  let rockOn = false, shadowsOn = false, orbitNeedsCenter = true;
+  document.getElementById('btn-rock').onclick = function () {
+    rockOn = !rockOn; this.classList.toggle('active', rockOn); this.setAttribute('aria-pressed', rockOn);
+  };
+  document.getElementById('btn-shadows').onclick = function () {
+    shadowsOn = !shadowsOn; if (shadowsOn) { rockOn = true; document.getElementById('btn-rock').classList.add('active'); document.getElementById('btn-rock').setAttribute('aria-pressed', 'true'); }
+    this.classList.toggle('active', shadowsOn); this.setAttribute('aria-pressed', shadowsOn);
+  };
+  function updateAppearance() {
+    const technical = networkView || sectionControls.state.mode !== 'off' || wireframeOn;
+    const rock = rockOn && !technical;
+    const shadows = rock && shadowsOn;
+    renderer.shadowMap.enabled = shadows; dir1.castShadow = shadows;
+    viewFill.visible = rock;
+    viewFill.position.copy(getActiveCamera().position); viewFill.target.position.set(panX, panY, panZ);
+    for (const model of zones[activeZoneIdx]?.models || []) if (model.mesh) {
+      const eligible = model.category === 'topografia';
+      model.mesh.material.userData.rockEnabled.value = rock && eligible ? 1 : 0;
+      model.mesh.castShadow = model.mesh.receiveShadow = shadows && eligible && model.mesh.material.opacity >= .99;
+    }
+    if (shadows) {
+      const radius = Math.max(15, Math.min(600, baseDist / zoom));
+      dir1.target.position.set(panX, panY, panZ);
+      dir1.position.copy(dir1.target.position).add(new THREE.Vector3(radius, radius * 1.8, radius * 1.2));
+      Object.assign(dir1.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: .1, far: radius * 6 });
+      dir1.shadow.camera.updateProjectionMatrix();
+    } else { dir1.position.set(1, 2, 3); dir1.target.position.set(0, 0, 0); }
+  }
 
   // Grid helper (subtle)
 
@@ -821,7 +863,9 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     const displayColor = networkView && model.category === 'topografia' ? CATEGORY_COLORS.proyectos : model.color;
     material.color.setHex(displayColor);
     material.opacity = networkView ? 0.18 : model.opacity;
-    material.depthWrite = !contextStyle;
+    material.depthWrite = !contextStyle && material.opacity >= .99;
+    material.transparent = material.opacity < 1;
+    material.needsUpdate = true;
     if (!model.networkWire && contextStyle) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
         color: model.category === 'geologia' ? 0xff7a70 : 0x53b9ff,
@@ -1030,10 +1074,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
         const buffer = await fetchSTL(model.path);
         if (load !== zoneLoad) return;
         const geo = parseSTL(buffer);
-        const mat = new THREE.MeshPhongMaterial({
+        const mat = createRockMaterial(THREE, {
           color: model.color,
-          specular: 0x111111,
-          shininess: 25,
           side: THREE.DoubleSide,
           wireframe: wireframeOn,
           transparent: true,
@@ -1323,6 +1365,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   ═══════════════════════════════════════════════ */
   function fitCamera() {
     viewMode = 'libre';
+    orbitNeedsCenter = true;
     updateViewButtons();
     sceneGroup.rotation.set(0, 0, 0);
     sceneGroup.position.set(0, 0, 0);
@@ -1399,6 +1442,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     sceneGroup.updateMatrixWorld(true);
     pivotWorld.copy(point).applyMatrix4(sceneGroup.matrixWorld);
     pivotLocal.copy(point);
+    orbitNeedsCenter = false;
     pivotMarkerUntil = performance.now() + 1800;
     heldPivot = true;
     if (navigator.vibrate) navigator.vibrate(30);
@@ -1415,7 +1459,15 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     }, 600);
   }
 
+  function centerOrbitOnView() {
+    if (!orbitNeedsCenter) return;
+    const pivot = viewCenterPivot(THREE, sceneGroup, new THREE.Vector3(panX, panY, panZ));
+    pivotLocal.copy(pivot.local); pivotWorld.copy(pivot.world);
+    orbitNeedsCenter = false;
+  }
+
   function panView(dx, dy) {
+    orbitNeedsCenter = true;
     const activeCamera = getActiveCamera();
     activeCamera.updateMatrixWorld(true);
     const d = baseDist / zoom;
@@ -1427,6 +1479,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   }
 
   function zoomViewAt(clientX, clientY, factor) {
+    orbitNeedsCenter = true;
     const before = zoom, next = Math.max(.05, Math.min(20, before * factor)), activeCamera = getActiveCamera();
     const beforeHeight = useOrtho ? baseDist / before * .55 : baseDist / before * Math.sqrt(1.52) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const delta = pointerZoomDelta(THREE, activeCamera, renderer.domElement.getBoundingClientRect(), clientX, clientY, beforeHeight, beforeHeight * before / next);
@@ -1480,6 +1533,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     } else if (sectionDual?.active && !sectionControls.picking) {
       panView(dx, dy);
     } else if (!heldPivot && !sectionControls.picking) {
+      centerOrbitOnView();
       rotY += dx * 0.3;
       rotX += dy * 0.3;
     }
@@ -1524,6 +1578,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   document.getElementById('btn-perspective').addEventListener('click', function() {
     if (sectionDual?.active) sectionControls.setMode('off');
     viewMode = 'libre';
+    orbitNeedsCenter = true;
     updateViewButtons();
     useOrtho = false;
     document.getElementById('btn-perspective').classList.add('active');
@@ -1533,6 +1588,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   document.getElementById('btn-ortho').addEventListener('click', function() {
     if (sectionDual?.active) sectionControls.setMode('off');
     viewMode = 'libre';
+    orbitNeedsCenter = true;
     updateViewButtons();
     buildOrthoCamera();
     useOrtho = true;
@@ -1865,11 +1921,13 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       sceneGroup.updateMatrixWorld(true);
       sectionControls.update();
       utilityLayers.update(timestamp, orthoCamera);
+      updateAppearance();
       renderer.render(scene, orthoCamera);
     } else {
       sceneGroup.updateMatrixWorld(true);
       sectionControls.update();
       utilityLayers.update(timestamp, camera);
+      updateAppearance();
       renderer.render(scene, camera);
     }
 

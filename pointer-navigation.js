@@ -1,4 +1,10 @@
 // Move the view center so that zoom keeps the same point under the cursor.
+// Rebase the orbit without moving any geometry, even after earlier rotations.
+export function viewCenterPivot(THREE, group, center) {
+  group.updateMatrixWorld(true);
+  return { world: center.clone(), local: group.worldToLocal(center.clone()) };
+}
+
 // halfHeight is measured on the target plane, in world units, for either camera type.
 export function pointerZoomDelta(THREE, camera, rect, clientX, clientY, beforeHalfHeight, afterHalfHeight) {
   if (!(rect.width > 0 && rect.height > 0)) return new THREE.Vector3();
