@@ -58,7 +58,9 @@ sin una regla física definida. Los avisos de precedencia no alteran las fechas.
 
 **Proyecto completo** muestra la geometría completa. **Avance por fecha** la
 recorta con los metros acumulados del Detalle diario. Reproducir, pausar, fecha,
-velocidad y cursor se comparten con el Gantt. El Gantt incluye precedencias y
+velocidad y cursor se comparten con el Gantt. La velocidad tiene 10 niveles:
+1, 3, 7, 15, 30, 60, 90, 120, 180 y 365 días simulados por segundo, con
+nivel 6 (60 días/s) por defecto. Se puede cambiar mientras se reproduce. El Gantt incluye precedencias y
 escalas de vista amplia, semanas y detalle diario. No tiene edición de programación.
 
 ## Animación
