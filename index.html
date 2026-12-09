@@ -584,8 +584,8 @@
       </div>
 
       <div class="ctrl-row">
-        <button class="ctrl-btn" id="btn-rock" type="button" aria-pressed="false" title="Relieve de roca generado sin imágenes">Roca</button>
-        <button class="ctrl-btn" id="btn-shadows" type="button" aria-pressed="false" title="Sombras suaves en modo roca">Sombras</button>
+        <button class="ctrl-btn" id="btn-rock" type="button" aria-pressed="false" title="Relieve de roca generado sin imágenes">Textura</button>
+        <button class="ctrl-btn" id="btn-shadows" type="button" aria-pressed="false" title="Sombras suaves con textura">Sombras</button>
       </div>
       <!-- Fila 3: Perspectiva / Ortográfica / Restablecer -->
       <div class="ctrl-row">
@@ -680,9 +680,10 @@
 <script type="module">
 import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
+import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=35';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
-import { createSectionDualView } from './section-dual-view.js?v=25';
+import { createSectionDualView } from './section-dual-view.js?v=36';
 import { createAnnualProjects } from './annual-projects.js?v=34';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=31';
 import { createViewerPrint } from './viewer-print.js?v=29';
@@ -723,6 +724,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
+  const fitOrthoDepth = createOrthographicDepthFitter(THREE);
+  const viewCenter = new THREE.Vector3();
   const scene  = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100000);
   camera.position.set(500, 300, 800);
@@ -1917,7 +1920,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       orthoCamera.right  =  size * aspect;
       orthoCamera.top    =  size;
       orthoCamera.bottom = -size;
-      orthoCamera.updateProjectionMatrix();
+      fitOrthoDepth(orthoCamera, sceneGroup, viewCenter.set(panX, panY, panZ));
       sceneGroup.updateMatrixWorld(true);
       sectionControls.update();
       utilityLayers.update(timestamp, orthoCamera);

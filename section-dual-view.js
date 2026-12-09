@@ -1,3 +1,4 @@
+import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { referenceAxes, sectionReferenceLine } from './view-layout.js?v=24';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 
@@ -8,6 +9,7 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
   const rightCaption = document.createElement('span'); rightCaption.id = 'section-result-caption'; rightCaption.className = 'split-caption'; rightCaption.hidden = true;
   pane.append(renderer.domElement, caption); container.append(pane, rightCaption);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 1000000);
+  const fitDepth = createOrthographicDepthFitter(THREE);
   const center = new THREE.Vector3(); let halfHeight = 100, state = { mode: 'off', point: [0, 0, 0], azimuth: 90 }, lastMode = '', lastZone = null, picking = false;
   const guideScene = new THREE.Scene(), guideGeometry = new THREE.BufferGeometry();
   guideGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -83,6 +85,7 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
       if (state.mode === 'off' || !getZone()?.origin) return;
       resize(); const axes = referenceAxes(THREE, getAzimuth(), state.mode === 'bank');
       camera.up.copy(axes.up); camera.position.copy(center).addScaledVector(axes.normal, Math.max(1000, halfHeight * 10)); camera.lookAt(center); camera.updateMatrixWorld(true);
+      fitDepth(camera, sceneGroup, center);
       renderer.clippingPlanes = []; renderer.render(scene, camera);
       const points = sectionReferenceLine(THREE, state, cadToScene, getZone().origin, halfHeight * 100, getAzimuth());
       const attribute = guideGeometry.getAttribute('position'); points.forEach((point, i) => attribute.setXYZ(i, point.x, point.y, point.z)); attribute.needsUpdate = true; guideGeometry.computeBoundingSphere(); const clear = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(guideScene, camera); renderer.autoClear = clear;

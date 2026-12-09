@@ -1,12 +1,13 @@
-const CACHE = 'visor-mina-v35-orbit-roca';
+const CACHE = 'visor-mina-v36-profundidad-ortogonal';
 
 const PRECACHE = [
   './',
   './index.html',
   './pointer-navigation.js?v=35',
   './rock-material.js?v=35',
+  './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
-  './section-dual-view.js?v=25',
+  './section-dual-view.js?v=36',
   './viewer-print.js?v=29',
   './weekly-plan-layer.js?v=31',
   './print/design-lines.js',

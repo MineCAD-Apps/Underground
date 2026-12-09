@@ -53,6 +53,12 @@ function cubeStl() {
   await page.selectOption('#section-mode','bank');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0&&!window.__rock.renderer.shadowMap.enabled);
   await page.selectOption('#section-mode','off');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
   await page.click('#btn-rock');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0);
+  assert.equal(await page.locator('#btn-rock').textContent(),'Textura');
+  await page.click('#btn-reset');await page.click('#btn-ortho');
+  await canvas.evaluate(el=>{const r=el.getBoundingClientRect();for(let i=0;i<45;i++)el.dispatchEvent(new WheelEvent('wheel',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,deltaY:-100,bubbles:true,cancelable:true}));});
+  await page.waitForTimeout(150);
+  const depth=await page.evaluate(()=>{const {mesh,camera}=window.__rock,p=mesh.geometry.getAttribute('position');let minimum=Infinity,maximum=-Infinity;for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).project(camera);minimum=Math.min(minimum,v.z);maximum=Math.max(maximum,v.z);}return {minimum,maximum,ortho:camera.isOrthographicCamera};});
+  assert(depth.ortho&&depth.minimum>-1&&depth.maximum<1,'Maximum orthographic zoom must not clip any face in depth');
   assert.deepEqual(errors,[]);console.log('PASS: roca procedural, shader PBR, sombras, pivote automático y retorno a sección técnica.');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
