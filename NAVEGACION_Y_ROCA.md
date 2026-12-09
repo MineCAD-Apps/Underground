@@ -10,4 +10,4 @@ Los servicios y las secciones desactivan temporalmente roca y sombras: conservan
 
 Pruebas: `node tests/pointer-navigation.test.mjs` y `node tests/rock-navigation.cjs` (esta √∫ltima requiere Playwright y Chromium).
 
-La c·mara ortogonal mantiene una profundidad independiente del zoom, calculada con los lÌmites de la geometrÌa visible. La ampliaciÛn cambia el encuadre, sin atravesar los sÛlidos. TambiÈn se aplica a la referencia de planta/longitudinal en secciones.
+La c√°mara ortogonal mantiene una profundidad independiente del zoom, calculada con los l√≠mites de la geometr√≠a visible. La ampliaci√≥n cambia el encuadre, sin atravesar los s√≥lidos. Tambi√©n se aplica a la referencia de planta/longitudinal en secciones.
