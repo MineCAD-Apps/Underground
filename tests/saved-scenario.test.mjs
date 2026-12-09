@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { savedScenarioWorkbook,scenarioDate } from '../print/saved-scenario.js';
+assert.equal(scenarioDate(24),'2026-11-02');assert.equal(scenarioDate(29.999),'2026-11-07');assert.equal(scenarioDate(30),'2026-11-09');
+const works=[{id:'A',name:'Rampa',unit:'m',type:'Preparación'},{id:'B',name:'Rebaje',unit:'t',type:'Tumbe'}];
+const scenario={id:'s',name:'Jumbo en marzo',mineId:'unificacion',works:{A:{quantity:12},B:{quantity:100}},projectDependencies:[{predecessor:'A',successor:'B',mode:'proportional'}],leveledSegments:[{workId:'A',unit:'m',start:29.5,end:30.5,quantity:12},{workId:'B',unit:'t',start:31,end:32,quantity:100}]};
+const book=savedScenarioWorkbook(scenario,works,'base.xlsx');
+assert.deepEqual(book.days.map(d=>[d.date,d.metres]),[['2026-11-07',6],['2026-11-09',6]]);
+assert.equal(book.activities[0].start,'2026-11-07');assert.equal(book.activities[0].end,'2026-11-09');
+assert.equal(book.activities[1].end,'2026-11-10');assert.equal(book.activities[1].predecessors[0].id,'A');
+assert.equal(book.days.reduce((s,d)=>s+d.metres,0),12,'Do not convert tonnes to metres');
+assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[]},works,'x.xlsx'),/programación/);
+assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[{workId:'missing',start:1,end:2,quantity:1}]},works,'x.xlsx'),/no está/);
+assert.throws(()=>savedScenarioWorkbook({...scenario,levelingSource:'{"works":{}}'},works,'x.xlsx'),/desactualizada/);
+console.log('PASS: escenario guardado, calendario lunes-sábado, fechas inclusivas, cantidades y rechazo de programación obsoleta.');

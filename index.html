@@ -684,7 +684,7 @@ import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=36';
-import { createAnnualProjects } from './annual-projects.js?v=39';
+import { createAnnualProjects } from './annual-projects.js?v=40';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=39';
 import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
@@ -957,6 +957,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           path,
           servicios: j.servicios,
           planAnual: typeof j.planAnual === 'string' ? j.planAnual : null,
+          planAnualEscenario: typeof j.planAnualEscenario === 'string' ? j.planAnualEscenario : null,
           proyectosDiseno: typeof j.proyectosDiseno === 'string' ? j.proyectosDiseno : null,
           planMensual: (typeof j.planMensual === 'string' || Array.isArray(j.planMensual)) ? j.planMensual : null,
           planDiseno: typeof j.planDiseno === 'string' ? j.planDiseno : null,

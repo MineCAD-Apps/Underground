@@ -1,3 +1,4 @@
+import { savedScenarioWorkbook } from './saved-scenario.js?v=40';
 const decoder = new TextDecoder();
 const local = (root, name) => [...root.getElementsByTagNameNS('*', name)];
 const column = cell => (cell.getAttribute('r') || '').replace(/\d+$/, '');
@@ -65,6 +66,26 @@ export async function readMiningWorkbook(file, options = {}) {
     if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida: '+raw);
     return iso(date);
   };
+  if (options.annual && !sheets.some(s=>s.getAttribute('name').trim().toLowerCase()==='programa')) {
+    const saved=sheets.find(s=>s.getAttribute('name').trim().toLowerCase()==='planes guardados');
+    if(!saved)throw Error('El plan anual requiere Programa y Detalle diario, o la base con Planes guardados.');
+    if(!options.scenario)throw Error('Define planAnualEscenario en models.json para seleccionar el escenario del Excel.');
+    const rows=await readRows(saved),header=rows.find(r=>['ID','Mina','Nombre','Datos internos 1'].every(label=>[...r.cells.values()].some(c=>value(c).trim()===label)));
+    if(!header)throw Error('No se encontró el encabezado de Planes guardados.');
+    const cols=new Map([...header.cells].map(([col,c])=>[value(c).trim(),col]));
+    const matches=rows.filter(r=>r.number>header.number&&(value(r.cells.get(cols.get('ID'))).trim()===options.scenario||value(r.cells.get(cols.get('Nombre'))).trim()===options.scenario));
+    if(matches.length!==1)throw Error('No se encontró un único escenario: '+options.scenario);
+    const chunks=[...cols].filter(([label])=>/^Datos internos \d+$/.test(label)).sort(([a],[b])=>Number(a.match(/\d+$/)[0])-Number(b.match(/\d+$/)[0]));
+    let scenario;try{scenario=JSON.parse(chunks.map(([,col])=>value(matches[0].cells.get(col))).join(''));}catch{throw Error('Los datos guardados del escenario están incompletos o no son JSON válido.');}
+    const normalized=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/^proyecto\s+/,'').replace(/\s+/g,'-');
+    const project=sheets.find(s=>normalized(s.getAttribute('name'))===scenario.mineId);
+    if(!project)throw Error('Falta el catálogo de obras de la mina del escenario.');
+    const catalog=await readRows(project),workHeader=catalog.find(r=>['ID','Obra','Tipo','Unidad'].every(label=>[...r.cells.values()].some(c=>value(c).trim()===label)));
+    if(!workHeader)throw Error('El proyecto necesita ID, Obra, Tipo y Unidad.');
+    const workCols=new Map([...workHeader.cells].map(([col,c])=>[value(c).trim(),col]));
+    const works=catalog.filter(r=>r.number>workHeader.number&&value(r.cells.get(workCols.get('ID'))).trim()).map(r=>{const get=label=>value(r.cells.get(workCols.get(label))).trim();return {id:get('ID'),name:get('Obra'),type:get('Tipo'),unit:get('Unidad').toLowerCase()};});
+    return savedScenarioWorkbook(scenario,works,file.name);
+  }
   if (options.annual) {
     const program = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'programa');
     if (!program || !daily) throw Error('El plan anual requiere las hojas Programa y Detalle diario.');

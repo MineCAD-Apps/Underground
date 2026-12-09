@@ -74,3 +74,15 @@ avance para evitar mezclar dos representaciones temporales distintas.
 La representación de cada línea de proyecto utiliza un manto continuo con anillos compartidos en los giros. Solo se cierran los extremos; el frente móvil se reutiliza y coincide con el recorte de avance. Se conserva el perfil abovedado sobre el piso y el CP centrado, sin cambiar los JSON de diseño.
 
 Los comandos anteriores `EXPORTPROY` y `EXPORTPLAN` siguen disponibles como alias de `EXPORTGENERAL` y `EXPORTSEMANAL`, respectivamente. Los prefijos antiguos de layer ya no se utilizan.
+
+## Base con escenarios guardados
+
+Unificación usa ahora `MINECAD - Base de planeacion y escenarios - 2026-12-09.xlsx`, sin modificaciones al libro. En `models.json`, `planAnual` señala ese archivo y `planAnualEscenario` selecciona por ID el escenario `eed79026-818c-4e1f-844c-7df5f8a26969` (Jumbo en marzo).
+
+El lector obtiene el catálogo de `Proyecto Unificación` y reconstruye el JSON del escenario de las columnas `Datos internos 1`, `Datos internos 2`, etc., en `Planes guardados`. Solo lee sus segmentos de ejecución guardados: no recalcula fechas, capacidad, ritmos ni secuencias. Rechaza segmentos ausentes o desactualizados respecto a su referencia guardada.
+
+Se conserva el calendario del planeador MineCAD: lunes a sábado, origen de ticks en el 5 de octubre de 2026. Las cantidades de cada segmento se distribuyen entre sus días laborables reales; los domingos no reciben avance. Los metros alimentan la animación y las actividades en toneladas aparecen únicamente en el Gantt. El nombre del escenario activo se muestra en el panel y el Gantt.
+
+El formato anterior con hojas `Programa` y `Detalle diario` sigue admitido. `plan_anual_2026.xlsx` permanece archivado y no es la fuente activa de Unificación. La selección de escenarios de esta base no altera los planes mensuales.
+
+Validación: `node tests/saved-scenario.test.mjs` y `node tests/saved-scenario.cjs`, además de las pruebas existentes del lector anual y los planes semanales.

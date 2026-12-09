@@ -22,7 +22,7 @@ export function reviewProjects(workbook,lines) {
   for(const line of lines){const key=workKey(line.name);if(!byName.has(key))byName.set(key,[]);byName.get(key).push(line);if(line.workId){if(!byCode.has(line.workId))byCode.set(line.workId,[]);byCode.get(line.workId).push(line);}}
   for(const a of activities){if(ids.has(a.id))issues.push('ID repetido en Excel: '+a.id);ids.set(a.id,a);}
   const tasks=activities.map(a=>{
-    const predecessors=parsePredecessors(a.rule),warnings=[];
+    const predecessors=a.predecessors||parsePredecessors(a.rule),warnings=[];
     for(const p of predecessors){if(p.type==='unknown')warnings.push('Regla no reconocida: '+p.text);else if(!ids.has(p.id))warnings.push('Predecesora no encontrada: '+p.id);else if(a.start && ids.get(p.id).end && a.start<ids.get(p.id).end)warnings.push('El inicio se solapa con el fin de '+p.id+'. Se conserva la fecha del Excel.');}
     const found=byCode.get(a.id)||byName.get(workKey(a.name))||[];
     let status='lista',line=found.length===1?found[0]:null;
@@ -40,6 +40,6 @@ export function reviewProjects(workbook,lines) {
   const visiting=new Set(),done=new Set();function visit(id){if(visiting.has(id)){issues.push('Ciclo de precedencias que incluye '+id);return;}if(done.has(id))return;visiting.add(id);for(const p of tasks.find(t=>t.id===id)?.predecessors||[])if(p.id&&ids.has(p.id))visit(p.id);visiting.delete(id);done.add(id);}
   for(const t of tasks)visit(t.id);
   const dates=tasks.flatMap(t=>[t.start,t.end]).filter(Boolean).map(dayNumber).filter(Number.isFinite);
-  return {tasks,issues:[...new Set(issues)],start:dates.length?Math.min(...dates):0,end:dates.length?Math.max(...dates)+1:0,
+  return {tasks,scenario:workbook.scenario,issues:[...new Set(issues)],start:dates.length?Math.min(...dates):0,end:dates.length?Math.max(...dates)+1:0,
     missing:tasks.filter(t=>t.status==='faltante'),ready:tasks.filter(t=>t.status==='lista'),extra:lines.filter(l=>!activities.some(a=>(l.workId&&l.workId===a.id)||workKey(l.name)===workKey(a.name)))};
 }
