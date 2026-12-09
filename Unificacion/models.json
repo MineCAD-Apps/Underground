@@ -23,16 +23,18 @@
     "Rampa General.stl"
   ],
   "geologia": [
-    "Geo_Proyecci\u00f3n veta.stl"
+    "Geo_Proyección veta.stl"
   ],
   "proyectos": [
     "Proy_Frente 1770 a Tiro La Morena.stl",
     "Proy_By-Pass 1845-326.stl",
     "proy_rampa sur.stl",
     "Proy_Rpa Negativa.stl",
-    "Proy_Barreno cable el\u00e9ctrico.stl",
+    "Proy_Barreno cable eléctrico.stl",
     "Proy_Subnivel contrapozos 250.stl",
-    "Proy_Ventilaci\u00f3n.stl"
+    "Proy_Ventilación.stl"
   ],
-  "superficie": "superficie.json"
+  "superficie": "superficie.json",
+  "planAnual": "plan_anual_2026.xlsx",
+  "proyectosDiseno": "proyectos_diseno.json"
 }
