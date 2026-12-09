@@ -45,7 +45,7 @@ export function sliceLine(points, start, end) {
 }
 export function buildMonthlyPlan(days, lines, month, periods = []) {
   const warnings = [], segments = [], works = [], groups = new Map(), allNames = new Map();
-  if (month && !lines.length) warnings.push('No hay líneas de diseño cargadas. Revisa que plan_diseno.json contenga registros en lineas; un archivo con lineas: [] está vacío.');
+  if (month && !lines.length) warnings.push('No hay líneas de diseño cargadas. Revisa que Proy_Diseno_Semanal.json contenga registros en lineas; un archivo con lineas: [] está vacío.');
   const active = days.filter(day => (day.month || day.date.slice(0, 7)) === month && day.metres > 0);
   const weeks = [...new Set([...active.map(day => day.week), ...periods.filter(p => p.month === month).map(p => p.week)])].sort();
   const legend = weeks.map((week, i) => ({ week, pattern: i % 6, color: WEEK_COLORS[i % WEEK_COLORS.length], text: weekLabel(week, periods.find(p => p.month === month && p.week === week)?.end || active.find(day => day.week === week)?.end), hatch: true }));

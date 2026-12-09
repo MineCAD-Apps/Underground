@@ -24,7 +24,7 @@ function cubeStl() {
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&/Shader|VALIDATE|program/i.test(m.text()))errors.push(m.text());});
   await page.route('**/models.json',r=>r.fulfill({json:{models:['synthetic.stl'],proyectos:[],geologia:[]}}));
-  await page.route('**/proyectos_diseno.json',r=>r.fulfill({json:{lineas:[]}}));
+  await page.route('**/Proy_Diseno_General.json',r=>r.fulfill({json:{lineas:[]}}));
   await page.route('**/bombeo.json',r=>r.fulfill({json:{obras:[{vertices:[[428795,2984000,1803],[428805,2984000,1800]]}]}}));
   await page.route('**/*.stl',r=>r.fulfill({body:cubeStl()}));
   await page.route('https://api.github.com/repos/MineCAD-Apps/Underground/contents/**',r=>r.fulfill({json:[]}));

@@ -5,7 +5,7 @@ El Excel es la fuente de actividades, fechas, precedencias y metros por día.
 El visor no arma ni reprograma el plan. Reproduce la programación publicada.
 
 La categoría **Proyectos** lista también las representaciones generadas desde
-`proyectos_diseno.json`, con el nombre de cada línea, su casilla y su opacidad.
+`Proy_Diseno_General.json`, con el nombre de cada línea, su casilla y su opacidad.
 **Apagar todo / Encender todo** actúa sobre todas las obras de esa categoría.
 Los filtros individuales se conservan durante la animación y al actualizar los
 proyectos en la misma sesión. Se pueden mantener STL durante la transición o
@@ -16,9 +16,9 @@ la revisión de correspondencias, la animación temporal y el Gantt.
 ## Archivos por mina
 
 - `plan_anual_2026.xlsx`: contiene `Programa` y `Detalle diario`.
-- `proyectos_diseno.json`: líneas completas, con su inicio original.
+- `Proy_Diseno_General.json`: líneas completas, con su inicio original.
 - En `models.json`: `"planAnual": "plan_anual_2026.xlsx"` y
-  `"proyectosDiseno": "proyectos_diseno.json"`.
+  `"proyectosDiseno": "Proy_Diseno_General.json"`.
 
 El Excel anual se publica únicamente con autorización para compartir su contenido.
 No se publican geometrías de prueba. Una vez disponible el Excel, la revisión
@@ -27,13 +27,13 @@ líneas completas.
 
 ## AutoCAD
 
-1. Coloca las 3DPOLY completas en `Proy_Diseno` o layers con prefijo
-   `Proy_Diseno_`. Conserva el inicio original y el sentido de cada obra.
+1. Coloca las 3DPOLY completas en `Proy_Diseno_General` o layers con prefijo
+   `Proy_Diseno_General_`. Conserva el inicio original y el sentido de cada obra.
 2. Asigna el Xdata habitual `LINE_XDATA_FIJOS`: nombre de obra, ancho y alto.
    El nombre debe corresponder con el Excel. Los tamaños se toman únicamente
    de estos datos exportados de la línea, sin usar la sección del Excel como sustituto.
-3. Ejecuta `EXPORTPROY` (o `EXPORTSTL → Proyectos`) y sube
-   `proyectos_diseno.json` a la carpeta de la mina. No exporta los STL.
+3. Ejecuta `EXPORTGENERAL` (o `EXPORTSTL → General`) y sube
+   `Proy_Diseno_General.json` a la carpeta de la mina. No exporta los STL.
 4. Pulsa **Actualizar proyectos** en el visor. Puedes completar las líneas
    de una por una; las obras listas se animan aunque falten otras.
 
@@ -72,3 +72,5 @@ la reproducción. El plan semanal queda oculto temporalmente durante el modo de
 avance para evitar mezclar dos representaciones temporales distintas.
 
 La representación de cada línea de proyecto utiliza un manto continuo con anillos compartidos en los giros. Solo se cierran los extremos; el frente móvil se reutiliza y coincide con el recorte de avance. Se conserva el perfil abovedado sobre el piso y el CP centrado, sin cambiar los JSON de diseño.
+
+Los comandos anteriores `EXPORTPROY` y `EXPORTPLAN` siguen disponibles como alias de `EXPORTGENERAL` y `EXPORTSEMANAL`, respectivamente. Los prefijos antiguos de layer ya no se utilizan.

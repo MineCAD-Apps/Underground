@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v38-textura-proyectos-continuos';
+const CACHE = 'visor-mina-v39-nombres-diseno';
 
 const PRECACHE = [
   './',
@@ -9,11 +9,11 @@ const PRECACHE = [
   './view-layout.js?v=24',
   './section-dual-view.js?v=36',
   './viewer-print.js?v=29',
-  './weekly-plan-layer.js?v=31',
+  './weekly-plan-layer.js?v=39',
   './print/design-lines.js',
   './print/plan-file.js',
-  './production-catalog.js',
-  './annual-projects.js?v=38',
+  './production-catalog.js?v=39',
+  './annual-projects.js?v=39',
   './print/xlsx-reader.js?v=30',
   './print/design-lines.js?v=30',
   './project-schedule.js',
@@ -73,7 +73,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
 
-  if (url.pathname.endsWith('.xlsx') || url.pathname.endsWith('plan_diseno.json') || url.pathname.endsWith('models.json') || url.pathname.endsWith('zones.json')) {
+  if (url.pathname.endsWith('.xlsx') || /\/Proy_Diseno_(?:General|Semanal)(?:_\d{4}-\d{2})?\.json$/i.test(url.pathname) || url.pathname.endsWith('models.json') || url.pathname.endsWith('zones.json')) {
     event.respondWith(caches.open(CACHE).then(async cache => {
       try {
         const response = await fetch(event.request);

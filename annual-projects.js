@@ -61,7 +61,7 @@ export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMod
     async setZone(value,center){
       const token=++generation;for(const dialog of [review,gantt])if(dialog.open)dialog.close();zone=value;lastCenter=center?.clone()||null;loaded=null;playing=false;visible=false;graphics.clear();panel.querySelector('.annual-visible').checked=false;panel.querySelector('.annual-status').textContent='';for(const button of panel.querySelectorAll('.annual-review,.annual-gantt'))button.disabled=true;apply();onModelsChange();if(!zone||!center)return;
       panel.querySelector('.annual-status').textContent='Cargando proyectos y plan anual…';
-      const file=zone.planAnual||'plan_anual_'+new Date().getFullYear()+'.xlsx',source=zone.proyectosDiseno||'proyectos_diseno.json',base=new URL(zone.path,location.href),get=name=>{const url=new URL(name,base);if(url.origin!==location.origin)throw Error('Los archivos deben estar en el repositorio.');return fetch(url,{cache:'no-store'});};
+      const file=zone.planAnual||'plan_anual_'+new Date().getFullYear()+'.xlsx',source=zone.proyectosDiseno||'Proy_Diseno_General.json',base=new URL(zone.path,location.href),get=name=>{const url=new URL(name,base);if(url.origin!==location.origin)throw Error('Los archivos deben estar en el repositorio.');return fetch(url,{cache:'no-store'});};
       const lineIssues=[];let book=null,lines=[],designFound=false,annualIssue='';
       try{
         try{const response=await get(file);if(token!==generation)return;if(response.ok)book=await readMiningWorkbook(new File([await response.arrayBuffer()],file),{annual:true});else if(response.status!==404)annualIssue='Excel anual HTTP '+response.status;}catch(e){annualIssue=e.message;}

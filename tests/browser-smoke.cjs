@@ -23,7 +23,7 @@ function cubeStl() {
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/models.json',route=>route.fulfill({json:{models:['synthetic.stl']}}));
  await page.route('**/synthetic.stl',route=>route.fulfill({body:cubeStl()}));
- await page.route('https://api.github.com/repos/MineCAD-Apps/Underground/contents/**',route=>route.fulfill({json:route.request().url().includes('Unificacion')?[]:[{type:'file',name:'plan_mensual_2026-12.xlsx'},{type:'file',name:'plan_mensual_2027-12.xlsx'},{type:'file',name:'plan_diseno_2026-12.json'}]}));
+ await page.route('https://api.github.com/repos/MineCAD-Apps/Underground/contents/**',route=>route.fulfill({json:route.request().url().includes('Unificacion')?[]:[{type:'file',name:'plan_mensual_2026-12.xlsx'},{type:'file',name:'plan_mensual_2027-12.xlsx'},{type:'file',name:'Proy_Diseno_Semanal_2026-12.json'}]}));
  await page.route('**/plan_mensual_2027-12.xlsx',route=>route.fulfill({body:fs.readFileSync(path.join(root,'Santa-María/plan_mensual_2026-12.xlsx'))}));
  await page.route('**/vendor/three.min.js',route=>{
   const instrument=';(()=>{const Renderer=THREE.WebGLRenderer;THREE.WebGLRenderer=function(...args){const self=new Renderer(...args),render=self.render;self.render=function(scene,camera){let container=false,count=0;scene.traverse(o=>{if(o.userData.productionPlan)container=true;if(o.userData.weeklyPlan)count++;});const result=render.call(this,scene,camera);if(container)window.__productionDraw={count};return result;};return self;};THREE.WebGLRenderer.prototype=Renderer.prototype;})();';

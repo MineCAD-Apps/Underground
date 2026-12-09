@@ -39,7 +39,7 @@ const flexible = { format: 'flexible', weeks: [...periods, {month:1,yearOffset:1
 const months = workbookMonths(flexible, 'plan_mensual_2026-12.xlsx');
 assert.deepEqual(months.map(m=>m.period),['2026-12','2027-01']);
 assert.deepEqual(catalogFiles(['plan_mensual_2027-01.xlsx','x.xlsx','plan_mensual_2026-12.xlsx'],'plan_mensual_2026-12.xlsx'),['plan_mensual_2026-12.xlsx','plan_mensual_2027-01.xlsx']);
-const records = months.map(m=>monthlyRecord(flexible,'plan_mensual_2026-12.xlsx',m,lines,'plan_diseno.json'));
+const records = months.map(m=>monthlyRecord(flexible,'plan_mensual_2026-12.xlsx',m,lines,'Proy_Diseno_Semanal.json'));
 records[0].enabled=true; records[1].enabled=true; records[1].labels=true;
 const combined=combinedPlan(records); assert.equal(combined.shown,38); assert.equal(combined.labelPlans.length,1); assert.equal(combined.works.length,1);
 records[0].enabled=false; assert.equal(combinedPlan(records).shown,8); records[1].enabled=false; assert.equal(combinedPlan(records),null);

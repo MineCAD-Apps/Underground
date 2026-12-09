@@ -3,7 +3,7 @@ import { createMiningPlan } from './print/mining-plan.js';
 import { normalizeDesignLines } from './print/design-lines.js';
 import { readMiningWorkbook } from './print/xlsx-reader.js';
 import { workbookMonths, monthlyRecord } from './print/production-data.js';
-import { discoverPlans } from './production-catalog.js';
+import { discoverPlans } from './production-catalog.js?v=39';
 
 export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, onChange }) {
   const origin = new THREE.Vector3(), tree = document.createElement('details');
@@ -68,9 +68,9 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
         const book=await readMiningWorkbook(new File([await response.arrayBuffer()],filename));if(token!==generation)return [];
         const records=[];
         for(const month of workbookMonths(book,filename)) {
-          const dated='plan_diseno_'+month.period+'.json';
+          const dated='Proy_Diseno_Semanal_'+month.period+'.json';
           let lines=null, designFile=dated;
-          if(month.period===latestFilePeriod) {designFile=zone.planDiseno||'plan_diseno.json';lines=await design(designFile,true);}
+          if(month.period===latestFilePeriod) {designFile=zone.planDiseno||'Proy_Diseno_Semanal.json';lines=await design(designFile,true);}
           if(!lines) {designFile=dated;lines=await design(dated,true);}
           if(token!==generation)return [];
           const record=monthlyRecord(book,filename,month,lines||[],designFile);
