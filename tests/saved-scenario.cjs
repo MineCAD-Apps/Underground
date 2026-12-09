@@ -31,6 +31,7 @@ function cubeStl() {
    const sum=book.days.filter(d=>d.id==='RPA-GEN-01').reduce((s,d)=>s+d.metres,0),rampa=book.activities.find(a=>a.id==='RPA-GEN-01');
    if(book.days.some(d=>new Date(d.date+'T00:00:00Z').getUTCDay()===0))throw Error('Hay avances asignados a domingo');
    if(Math.abs(sum-101)>1e-6)throw Error('No se conservaron los 101 metros guardados de la rampa');
+   for(const id of ['S-1750-P','S-1750-O']){const metres=book.days.filter(d=>d.id===id).reduce((a,d)=>a+d.metres,0);if(Math.abs(metres-100)>1e-6)throw Error(id+': el escenario debe programar 100 m, no 150 m');}
    let missingSelection=false;try{await readMiningWorkbook(new File([buffer],file),{annual:true});}catch(e){missingSelection=/Escenario/.test(e.message);}
    if(!missingSelection)throw Error('Debe pedir una selección explícita del escenario');
    return {scenario:book.scenario.name,activities:book.activities.length,days:book.days.length,rampaStart:rampa.start,rampaEnd:rampa.end,rampaMetres:sum};
