@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/project-profile.test.mjs",
+    "test": "node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/rock-textures.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/project-profile.test.mjs",
     "test:browser": "node tests/browser-smoke.cjs"
   },
   "devDependencies": {

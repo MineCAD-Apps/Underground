@@ -1,10 +1,12 @@
-const CACHE = 'visor-mina-v36-profundidad-ortogonal';
+const CACHE = 'visor-mina-v37-estilos-visuales';
 
 const PRECACHE = [
   './',
   './index.html',
   './pointer-navigation.js?v=35',
-  './rock-material.js?v=35',
+  './rock-material.js?v=37',
+  './rock-textures.js?v=37',
+  './rock-occlusion.js?v=37',
   './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
   './section-dual-view.js?v=36',

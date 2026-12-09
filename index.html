@@ -584,9 +584,15 @@
       </div>
 
       <div class="ctrl-row">
-        <button class="ctrl-btn" id="btn-rock" type="button" aria-pressed="false" title="Relieve de roca generado sin imágenes">Textura</button>
+        <label class="section-field" style="flex:2;margin:0;font-size:11px">Textura
+          <select id="visual-style" aria-label="Estilo visual">
+            <option value="cad">CAD</option><option value="rock">Rock</option>
+            <option value="rock-detail">Rock Detail</option><option value="holographic">Holographic</option>
+          </select>
+        </label>
         <button class="ctrl-btn" id="btn-shadows" type="button" aria-pressed="false" title="Sombras suaves con textura">Sombras</button>
       </div>
+      <p id="visual-style-status" style="font-size:10px;color:var(--muted);margin:4px 0" hidden>Acabado suspendido en vistas técnicas.</p>
       <!-- Fila 3: Perspectiva / Ortográfica / Restablecer -->
       <div class="ctrl-row">
         <button class="ctrl-btn" id="btn-perspective" title="Perspectiva">
@@ -681,7 +687,8 @@
 import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
-import { createRockMaterial } from './rock-material.js?v=35';
+import { createRockMaterial, setRockStyle } from './rock-material.js?v=37';
+import { createRockOcclusion } from './rock-occlusion.js?v=37';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=36';
 import { createAnnualProjects } from './annual-projects.js?v=34';
@@ -724,6 +731,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
+  const rockEffects = createRockOcclusion(THREE, renderer);
   const fitOrthoDepth = createOrthographicDepthFitter(THREE);
   const viewCenter = new THREE.Vector3();
   const scene  = new THREE.Scene();
@@ -739,28 +747,37 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   // Camera fill keeps the near side readable while the key light models relief.
   const viewFill = new THREE.DirectionalLight(0xfff3df, .3);
   scene.add(viewFill, viewFill.target);
-  dir1.shadow.mapSize.set(2048, 2048);
+  const shadowSize = matchMedia('(pointer: coarse)').matches ? 1024 : 2048;
+  dir1.shadow.mapSize.set(shadowSize, shadowSize);
   dir1.shadow.bias = -.00015;
   dir1.shadow.normalBias = .12;
   scene.add(dir1.target);
-  let rockOn = false, shadowsOn = false, orbitNeedsCenter = true;
-  document.getElementById('btn-rock').onclick = function () {
-    rockOn = !rockOn; this.classList.toggle('active', rockOn); this.setAttribute('aria-pressed', rockOn);
+  let visualStyle = 'cad', detailActive = false, shadowsOn = false, orbitNeedsCenter = true;
+  const styleSelect = document.getElementById('visual-style');
+  styleSelect.onchange = () => {
+    visualStyle = styleSelect.value;
+    if (visualStyle === 'rock-detail') shadowsOn = true;
+    document.getElementById('btn-shadows').classList.toggle('active', shadowsOn);
+    document.getElementById('btn-shadows').setAttribute('aria-pressed', shadowsOn);
   };
   document.getElementById('btn-shadows').onclick = function () {
-    shadowsOn = !shadowsOn; if (shadowsOn) { rockOn = true; document.getElementById('btn-rock').classList.add('active'); document.getElementById('btn-rock').setAttribute('aria-pressed', 'true'); }
+    shadowsOn = !shadowsOn;
+    if (shadowsOn && !visualStyle.startsWith('rock')) { visualStyle = 'rock'; styleSelect.value = visualStyle; }
     this.classList.toggle('active', shadowsOn); this.setAttribute('aria-pressed', shadowsOn);
   };
   function updateAppearance() {
     const technical = networkView || sectionControls.state.mode !== 'off' || wireframeOn;
-    const rock = rockOn && !technical;
+    const effectiveStyle = technical ? 'cad' : visualStyle;
+    const rock = effectiveStyle.startsWith('rock');
+    detailActive = effectiveStyle === 'rock-detail';
+    document.getElementById('visual-style-status').hidden = !technical || visualStyle === 'cad';
     const shadows = rock && shadowsOn;
     renderer.shadowMap.enabled = shadows; dir1.castShadow = shadows;
     viewFill.visible = rock;
     viewFill.position.copy(getActiveCamera().position); viewFill.target.position.set(panX, panY, panZ);
     for (const model of zones[activeZoneIdx]?.models || []) if (model.mesh) {
       const eligible = model.category === 'topografia';
-      model.mesh.material.userData.rockEnabled.value = rock && eligible ? 1 : 0;
+      if (eligible) setRockStyle(THREE, model.mesh.material, effectiveStyle, networkView ? .18 : model.opacity);
       model.mesh.castShadow = model.mesh.receiveShadow = shadows && eligible && model.mesh.material.opacity >= .99;
     }
     if (shadows) {
@@ -1018,6 +1035,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      resetea el estado de los modelos de todas las zonas
   ═══════════════════════════════════════════════ */
   function clearScene() {
+    rockEffects.suspend();
     zones.forEach(z => z.models.forEach(m => {
       if (m.mesh) {
         sceneGroup.remove(m.mesh);
@@ -1877,7 +1895,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:renderModelList,onAnimationMode:value=>weeklyPlan.setSuppressed(value)});
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
     getWeeklyState: () => weeklyPlan.exportState(),
-    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
+    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { rockEffects.suspend(); annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
     requestAnimationFrame(animate);
@@ -1925,13 +1943,13 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       sectionControls.update();
       utilityLayers.update(timestamp, orthoCamera);
       updateAppearance();
-      renderer.render(scene, orthoCamera);
+      rockEffects.render(scene, orthoCamera, detailActive);
     } else {
       sceneGroup.updateMatrixWorld(true);
       sectionControls.update();
       utilityLayers.update(timestamp, camera);
       updateAppearance();
-      renderer.render(scene, camera);
+      rockEffects.render(scene, camera, detailActive);
     }
 
     sceneGroup.updateMatrixWorld(true);

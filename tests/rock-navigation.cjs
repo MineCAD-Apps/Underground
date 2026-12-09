@@ -34,7 +34,7 @@ function cubeStl() {
   });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.waitForFunction(()=>window.__rock&&document.getElementById('loading-overlay').classList.contains('hidden'));
-  await page.click('#btn-rock');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
+  await page.selectOption('#visual-style','rock');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
   assert(await page.evaluate(()=>window.__rock.mesh.material.isMeshStandardMaterial));
   await page.click('#btn-shadows');await page.waitForFunction(()=>window.__rock.renderer.shadowMap.enabled&&window.__rock.mesh.castShadow);
   await page.screenshot({path:path.join(root,'tests/rock-material.png')});
@@ -52,8 +52,11 @@ function cubeStl() {
   await page.click('#utility-bombeo');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
   await page.selectOption('#section-mode','bank');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0&&!window.__rock.renderer.shadowMap.enabled);
   await page.selectOption('#section-mode','off');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
-  await page.click('#btn-rock');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0);
-  assert.equal(await page.locator('#btn-rock').textContent(),'Textura');
+  await page.selectOption('#visual-style','cad');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0);
+  assert.equal(await page.locator('#visual-style option').count(),4);
+  await page.selectOption('#visual-style','holographic');await page.waitForFunction(()=>window.__rock.mesh.material.opacity===.32);
+  await page.selectOption('#visual-style','rock-detail');await page.waitForFunction(()=>window.__rock.mesh.material.userData.visualUniforms.rockDetail.value===1);
+  await page.selectOption('#visual-style','cad');await page.waitForFunction(()=>window.__rock.mesh.material.opacity===1);
   await page.click('#btn-reset');await page.click('#btn-ortho');
   await canvas.evaluate(el=>{const r=el.getBoundingClientRect();for(let i=0;i<45;i++)el.dispatchEvent(new WheelEvent('wheel',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,deltaY:-100,bubbles:true,cancelable:true}));});
   await page.waitForTimeout(150);
