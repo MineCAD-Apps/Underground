@@ -1,7 +1,7 @@
 import { readMiningWorkbook } from './print/xlsx-reader.js?v=30';
 import { normalizeDesignLines } from './print/design-lines.js?v=30';
 import { reviewProjects, dayNumber, dayDate } from './project-schedule.js';
-import { createProjectAnimation } from './project-animation.js';
+import { createProjectAnimation } from './project-animation.js?v=32';
 const labels={lista:'Lista',faltante:'Falta línea',duplicada:'Nombre / ID duplicado',geometria:'Geometría inválida',dimensiones:'Falta ancho o alto en Xdata',sin_avance:'Sin metros programados',solo_gantt:'Solo Gantt (unidad distinta de metros)'};
 export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMode,onModelsChange=()=>{}}) {
   const graphics=createProjectAnimation(THREE,sceneGroup),panel=document.createElement('div');panel.id='annual-projects';
@@ -12,16 +12,18 @@ export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMod
   document.body.append(review,gantt);
   const style=document.createElement('style');style.textContent='#annual-projects{padding:10px 13px;font-size:11px;border-top:1px solid #243140}#annual-projects label{display:flex;align-items:center;gap:5px;margin:7px 0}.annual-status{color:#aab8ca;font-size:10px;line-height:1.5}.annual-actions,.annual-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:7px 0}.annual-actions button,.annual-toolbar button,.annual-dialog button,.annual-dialog select,.annual-toolbar input,.annual-toolbar select{background:#111d2a;color:#d8e7f3;border:1px solid #334356;border-radius:4px;font:11px Arial;padding:5px}.annual-toolbar input[type=range]{width:135px;padding:0}.annual-dialog{margin:auto;width:min(1180px,96vw);max-height:90vh;overflow:auto;background:#111a27;color:#d8e7f3;border:1px solid #536378;border-radius:6px;padding:15px;font:12px Arial}.annual-dialog::backdrop{background:#0009}.annual-dialog h2{font-size:16px;margin:0 0 10px}.annual-dialog p{font-size:11px;color:#aab8ca}.annual-table-wrap{max-height:62vh;overflow:auto;margin:12px 0}.annual-dialog table{border-collapse:collapse;width:100%;font-size:11px}.annual-dialog th,.annual-dialog td{padding:7px;text-align:left;border-bottom:1px solid #2b3949}.annual-dialog th{position:sticky;top:0;background:#172436}.annual-issues{color:#f0ba75;margin:9px 0}.annual-gantt-grid{display:grid;grid-template-columns:minmax(140px,230px) minmax(0,1fr);height:55vh;border:1px solid #334356}.annual-gantt-labels{overflow:hidden;font-size:10px;border-right:1px solid #334356}.annual-gantt-labels>div{height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px;border-bottom:1px solid #233142;box-sizing:border-box}.annual-gantt-scroll{overflow:auto}.annual-chart{position:relative}.annual-chart canvas{display:block}.annual-cursor{position:absolute;top:0;bottom:0;width:1px;background:#fff;pointer-events:none}.annual-toolbar .annual-date{width:120px}@media(max-width:600px){.annual-gantt-grid{grid-template-columns:140px minmax(0,1fr)}.annual-toolbar input[type=range]{width:95px}}';document.head.append(style);
   let zone=null,lastCenter=null,generation=0,loaded=null,visible=false,mode='complete',playing=false,time=0,speed=7,last=0,lastUI=0,chartScale=3;
-  const controls=[];
+  const controls=[],workPreferences=new Map(),groupPreferences=new Map();
+  const preferenceKey=key=>(zone?.path||'')+'|'+key;
+  function saveWorks(){for(const work of graphics.works)workPreferences.set(preferenceKey(work.key),{enabled:work.enabled,opacity:work.opacity});}
   function toolbar(host){
     const div=document.createElement('div');div.className='annual-toolbar';div.innerHTML='<select class="annual-mode" aria-label="Vista de proyectos"><option value="complete">Proyecto completo</option><option value="time">Avance por fecha</option></select><button type="button" class="annual-play">Reproducir</button><input class="annual-date" type="date" aria-label="Fecha del proyecto"><input class="annual-range" type="range" step="0.05" aria-label="Avance de la animación"><select class="annual-speed" aria-label="Velocidad de animación"><option value="1">1 día/s</option><option value="7" selected>7 días/s</option><option value="30">30 días/s</option></select>';
     host.append(div);const c={mode:div.querySelector('.annual-mode'),play:div.querySelector('.annual-play'),date:div.querySelector('.annual-date'),range:div.querySelector('.annual-range'),speed:div.querySelector('.annual-speed')};controls.push(c);
-    c.mode.onchange=()=>{mode=c.mode.value;playing=false;apply();};c.play.onclick=()=>{const wasVisible=visible;mode='time';visible=true;panel.querySelector('.annual-visible').checked=true;if(time>=loaded.end)time=loaded.start;playing=!playing;apply();if(!wasVisible)onModelsChange();};
+    c.mode.onchange=()=>{mode=c.mode.value;playing=false;apply();};c.play.onclick=()=>{const wasVisible=visible;mode='time';visible=true;panel.querySelector('.annual-visible').checked=true;zone&&groupPreferences.set(zone.path,true);if(time>=loaded.end)time=loaded.start;playing=!playing;apply();if(!wasVisible)onModelsChange();};
     c.date.onchange=()=>{if(!c.date.value)return;time=Math.max(loaded.start,Math.min(loaded.end,dayNumber(c.date.value)+1));mode='time';playing=false;apply();};c.range.oninput=()=>{time=Number(c.range.value);mode='time';playing=false;apply();};c.speed.onchange=()=>{speed=Number(c.speed.value);updateControls();};
   }
   toolbar(panel);toolbar(gantt.querySelector('.annual-toolbar'));
   function updateControls(){for(const c of controls){c.mode.value=mode;c.play.textContent=playing?'Pausar':'Reproducir';c.date.value=loaded?dayDate(Math.max(loaded.start,Math.min(time-1e-6,loaded.end-1e-6))):'';c.range.min=loaded?.start||0;c.range.max=loaded?.end||1;c.range.value=time;c.date.min=loaded?dayDate(loaded.start):'';c.date.max=loaded?dayDate(loaded.end-1):'';c.speed.value=speed;for(const el of Object.values(c))el.disabled=!loaded;c.play.disabled=!loaded||loaded.ready.length===0;}}
-  function apply(){graphics.group.visible=visible;onAnimationMode(visible&&mode==='time');if(loaded)graphics.setTime(time,mode==='complete');updateControls();gantt.querySelector('.annual-cursor').style.left=((time-(loaded?.start||0))*chartScale)+'px';}
+  function apply(){graphics.group.visible=visible;onAnimationMode(visible&&mode==='time'&&graphics.works.some(work=>work.enabled));if(graphics.meshCount)graphics.setTime(time,!loaded||mode==='complete');updateControls();gantt.querySelector('.annual-cursor').style.left=((time-(loaded?.start||0))*chartScale)+'px';}
   function renderReview(){
     const tbody=review.querySelector('tbody');tbody.replaceChildren();if(!loaded)return;
     review.querySelector('.annual-summary').textContent=loaded.ready.length+' obras listas para animar · '+loaded.missing.length+' líneas faltantes · '+loaded.tasks.length+' actividades del Excel';
@@ -41,26 +43,38 @@ export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMod
     rows.forEach((t,i)=>{if(!t.start)return;for(const p of t.predecessors){const index=rows.findIndex(a=>a.id===p.id),parent=rows[index];if(index<0||!parent.end)continue;const x1=(dayNumber(parent.end)+1-loaded.start)*chartScale,x2=(dayNumber(t.start)-loaded.start)*chartScale,y1=52+index*24,y2=52+i*24;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1+5,y1);ctx.lineTo(x1+5,y2);ctx.lineTo(x2,y2);ctx.stroke();}});
     apply();
   }
-  panel.querySelector('.annual-visible').onchange=e=>{visible=e.target.checked;apply();onModelsChange();};
+  panel.querySelector('.annual-visible').onchange=e=>{visible=e.target.checked;zone&&groupPreferences.set(zone.path,visible);apply();onModelsChange();};
   panel.querySelector('.annual-review').onclick=()=>{renderReview();review.showModal();};panel.querySelector('.annual-gantt').onclick=()=>{renderGantt();gantt.showModal();};
   review.querySelector('.annual-filter').onchange=renderReview;for(const dialog of [review,gantt])dialog.querySelector('.annual-close').onclick=()=>dialog.close();
   gantt.querySelector('.annual-zoom').onchange=e=>{chartScale=Number(e.target.value);renderGantt();const scroll=gantt.querySelector('.annual-gantt-scroll');scroll.scrollLeft=Math.max(0,(time-loaded.start)*chartScale-scroll.clientWidth/2);};
   gantt.querySelector('.annual-gantt-scroll').onscroll=e=>{gantt.querySelector('.annual-gantt-labels').scrollTop=e.target.scrollTop;};
   document.addEventListener('visibilitychange',()=>{if(document.hidden){playing=false;updateControls();}});
   const api = {panel,
-    get designCount(){return graphics.meshCount;}, get visible(){return visible;},
-    setVisible(value){visible=value;panel.querySelector('.annual-visible').checked=value;apply();},
+    get designCount(){return graphics.meshCount;}, get visible(){return visible&&graphics.works.some(w=>w.enabled);},
+    get designs(){return graphics.works.map(w=>({...w,visible:visible&&w.enabled}));},
+    setDesignVisible(key,value){graphics.setWorkVisible(key,value);if(value){visible=true;zone&&groupPreferences.set(zone.path,true);panel.querySelector('.annual-visible').checked=true;}saveWorks();apply();onModelsChange();},
+    setDesignOpacity(key,value){graphics.setWorkOpacity(key,value);saveWorks();},
+    setVisible(value){visible=value;zone&&groupPreferences.set(zone.path,value);graphics.setAllVisible(value);saveWorks();panel.querySelector('.annual-visible').checked=value;apply();},
     mount(){const tree=document.getElementById('production-tree');if(tree)tree.insertBefore(panel,document.getElementById('production-months'));},
-    async setZone(value,center){const token=++generation;for(const dialog of [review,gantt])if(dialog.open)dialog.close();zone=value;lastCenter=center?.clone()||null;loaded=null;playing=false;visible=false;graphics.clear();panel.querySelector('.annual-visible').checked=false;panel.querySelector('.annual-status').textContent='';for(const button of panel.querySelectorAll('.annual-review,.annual-gantt'))button.disabled=true;apply();if(!zone||!center)return;
-      panel.querySelector('.annual-status').textContent='Cargando plan anual…';
-      const file=zone.planAnual||'plan_anual_'+new Date().getFullYear()+'.xlsx',base=new URL(zone.path,location.href),get=name=>{const url=new URL(name,base);if(url.origin!==location.origin)throw Error('Los archivos deben estar en el repositorio.');return fetch(url,{cache:'no-store'});};
-      try{const response=await get(file);if(token!==generation)return;if(response.status===404){panel.querySelector('.annual-status').textContent='No hay plan anual publicado para esta mina.';return;}if(!response.ok)throw Error('Excel anual HTTP '+response.status);const book=await readMiningWorkbook(new File([await response.arrayBuffer()],file),{annual:true});if(token!==generation)return;
-        let lines=[],lineIssues=[];const source=zone.proyectosDiseno||'proyectos_diseno.json',design=await get(source);if(token!==generation)return;
-        if(design.ok){const data=await design.json(),items=Array.isArray(data)?data:data.lineas||data.obras||data.lines;if(!Array.isArray(items))throw Error('JSON de proyectos sin lista de líneas.');for(const item of items){try{lines.push(...normalizeDesignLines([item]));}catch(e){lineIssues.push((item.nombre||item.name||'Línea sin nombre')+': '+e.message);}}}
+    async setZone(value,center){
+      const token=++generation;for(const dialog of [review,gantt])if(dialog.open)dialog.close();zone=value;lastCenter=center?.clone()||null;loaded=null;playing=false;visible=false;graphics.clear();panel.querySelector('.annual-visible').checked=false;panel.querySelector('.annual-status').textContent='';for(const button of panel.querySelectorAll('.annual-review,.annual-gantt'))button.disabled=true;apply();onModelsChange();if(!zone||!center)return;
+      panel.querySelector('.annual-status').textContent='Cargando proyectos y plan anual…';
+      const file=zone.planAnual||'plan_anual_'+new Date().getFullYear()+'.xlsx',source=zone.proyectosDiseno||'proyectos_diseno.json',base=new URL(zone.path,location.href),get=name=>{const url=new URL(name,base);if(url.origin!==location.origin)throw Error('Los archivos deben estar en el repositorio.');return fetch(url,{cache:'no-store'});};
+      const lineIssues=[];let book=null,lines=[],designFound=false,annualIssue='';
+      try{
+        try{const response=await get(file);if(token!==generation)return;if(response.ok)book=await readMiningWorkbook(new File([await response.arrayBuffer()],file),{annual:true});else if(response.status!==404)annualIssue='Excel anual HTTP '+response.status;}catch(e){annualIssue=e.message;}
+        if(token!==generation)return;
+        const design=await get(source);if(token!==generation)return;
+        if(design.ok){designFound=true;const data=await design.json(),items=Array.isArray(data)?data:data.lineas||data.obras||data.lines;if(!Array.isArray(items))throw Error('JSON de proyectos sin lista de líneas.');for(const item of items){try{lines.push(...normalizeDesignLines([item]));}catch(e){lineIssues.push((item.nombre||item.name||'Línea sin nombre')+': '+e.message);}}}
         else if(design.status!==404)throw Error('JSON de proyectos HTTP '+design.status);
-        if(token!==generation)return;loaded=reviewProjects(book,lines);loaded.issues.push(...lineIssues);time=loaded.start;mode='complete';const origin=center.clone().applyMatrix4(cadToScene.clone().invert());graphics.prepare(loaded,origin);visible=graphics.meshCount>0;panel.querySelector('.annual-visible').checked=visible;
-        panel.querySelector('.annual-status').textContent=loaded.ready.length+' listas · '+loaded.missing.length+' líneas faltantes'+(!design.ok?' · Falta '+source:'');for(const button of panel.querySelectorAll('.annual-review,.annual-gantt'))button.disabled=false;apply();onModelsChange();
-      }catch(e){if(token===generation)panel.querySelector('.annual-status').textContent=e.message;}
+        if(token!==generation)return;
+        const geometryReview=book?reviewProjects(book,lines):{tasks:[],extra:lines,ready:[],missing:[],issues:[]};geometryReview.issues.push(...lineIssues);loaded=book?geometryReview:null;
+        time=loaded?.start||0;mode='complete';const origin=center.clone().applyMatrix4(cadToScene.clone().invert());graphics.prepare(geometryReview,origin);
+        for(const work of graphics.works){const choice=workPreferences.get(preferenceKey(work.key));if(choice){graphics.setWorkVisible(work.key,choice.enabled);graphics.setWorkOpacity(work.key,choice.opacity);}}
+        visible=groupPreferences.get(zone.path)??graphics.works.some(w=>w.enabled);panel.querySelector('.annual-visible').checked=visible;
+        panel.querySelector('.annual-status').textContent=loaded?loaded.ready.length+' listas · '+loaded.missing.length+' líneas faltantes'+(!designFound?' · Falta '+source:''):graphics.meshCount+' diseños · '+(annualIssue||'No hay plan anual publicado para esta mina.');
+        for(const button of panel.querySelectorAll('.annual-review,.annual-gantt'))button.disabled=!loaded;apply();onModelsChange();
+      }catch(e){if(token===generation){panel.querySelector('.annual-status').textContent=e.message;onModelsChange();}}
     },
     update(timestamp){if(!loaded||!playing||!visible){last=timestamp;return;}const delta=Math.min(.1,Math.max(0,(timestamp-last)/1000));last=timestamp;time=Math.min(loaded.end,time+delta*speed);graphics.setTime(time,false);if(time>=loaded.end)playing=false;if(timestamp-lastUI>100){lastUI=timestamp;updateControls();gantt.querySelector('.annual-cursor').style.left=((time-loaded.start)*chartScale)+'px';}},
     pause(){playing=false;updateControls();},

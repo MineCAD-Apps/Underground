@@ -5,6 +5,7 @@ export function createProjectAnimation(THREE,sceneGroup) {
   const group=new THREE.Group();group.userData.annualProjects=true;sceneGroup.add(group);let entries=[];
   const rotation=new THREE.Matrix4().makeRotationX(-Math.PI/2);
   function clear(){for(const mesh of [...group.children]){mesh.geometry.dispose();mesh.material.dispose();group.remove(mesh);}entries=[];}
+  function show(e){e.mesh.visible=e.enabled&&e.last>0;e.cap.visible=e.enabled&&!e.complete&&e.last>0&&e.last<e.length;}
   return {group,clear,
     prepare(review,origin){
       clear();
@@ -33,17 +34,22 @@ export function createProjectAnimation(THREE,sceneGroup) {
         material.customProgramCacheKey=()=> 'project-station-v1';
         const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=6;mesh.userData.annualWork=task.id;
         const cap=new THREE.Mesh((circular?new THREE.CircleGeometry(line.height/2,12):new THREE.PlaneGeometry(line.width,line.height)),new THREE.MeshBasicMaterial({color:0x71e8ff,transparent:true,opacity:.75,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));cap.renderOrder=7;group.add(mesh,cap);
-        entries.push({task,mesh,cap,pieces,advance,length:station,last:-1});
+        let key=String(line.id||task.id);if(entries.some(e=>e.key===key))key+='@'+task.id;
+        entries.push({key,task,mesh,cap,pieces,advance,length:station,last:-1,complete:false,enabled:line.visible!==false,opacity:.28});
       }
     },
     setTime(time,complete=false){
-      for(const e of entries){const metres=complete?e.length:Math.min(e.length,distanceAt(e.task.events,time));if(metres===e.last)continue;e.last=metres;e.advance.value=metres;e.mesh.visible=metres>0;e.cap.visible=!complete&&metres>0&&metres<e.length;
+      for(const e of entries){e.complete=complete;const metres=complete?e.length:Math.min(e.length,distanceAt(e.task.events,time));if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
         let lo=0,hi=e.pieces.length;while(lo<hi){const mid=(lo+hi)>>1;if(e.pieces[mid].end<metres)lo=mid+1;else hi=mid;}const index=Math.min(lo,e.pieces.length-1),piece=e.pieces[index];
         e.mesh.geometry.setDrawRange(0,piece?.drawEnd||0);
-        if(piece&&e.cap.visible){const fraction=(metres-piece.start)/(piece.end-piece.start);e.cap.position.lerpVectors(piece.a,piece.b,fraction).add(piece.offset);e.cap.quaternion.copy(piece.basis);}
+        if(piece&&!complete&&metres>0&&metres<e.length){const fraction=(metres-piece.start)/(piece.end-piece.start);e.cap.position.lerpVectors(piece.a,piece.b,fraction).add(piece.offset);e.cap.quaternion.copy(piece.basis);}
       }
     },
-    bounds(box){group.updateMatrixWorld(true);for(const e of entries)box.expandByObject(e.mesh);return !!entries.length;},
+    get works(){return entries.map(e=>({key:e.key,name:e.task.line.name,enabled:e.enabled,opacity:e.opacity}));},
+    setWorkVisible(key,value){const e=entries.find(e=>e.key===key);if(e){e.enabled=!!value;show(e);}},
+    setAllVisible(value){for(const e of entries){e.enabled=!!value;show(e);}},
+    setWorkOpacity(key,value){const e=entries.find(e=>e.key===key);if(e){e.opacity=Math.max(.05,Math.min(1,value));e.mesh.material.opacity=e.opacity;e.cap.material.opacity=Math.min(1,e.opacity*(.75/.28));}},
+    bounds(box){group.updateMatrixWorld(true);let found=false;for(const e of entries)if(e.enabled){box.expandByObject(e.mesh);found=true;}return found;},
     get meshCount(){return entries.length;}
   };
 }

@@ -678,7 +678,7 @@ import { createUtilityLayers } from './utility-layers.js?v=19';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=25';
-import { createAnnualProjects } from './annual-projects.js?v=31';
+import { createAnnualProjects } from './annual-projects.js?v=32';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=31';
 import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
@@ -1142,7 +1142,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
         if (section.isConnected) zone.expanded[category.key] = section.open;
       });
       modelListEl.appendChild(section);
-      if (!models.length) {
+      if (!models.length && !designCount) {
         const empty = document.createElement('p');
         empty.className = 'category-empty';
         empty.textContent = 'Sin objetos';
@@ -1225,6 +1225,20 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           section.appendChild(opRow);
         }
       });
+      if(category.key==='proyectos')for(const design of annualProjects?.designs||[]) {
+        const row=document.createElement('label'); row.className='model-item'+(design.visible?' visible':'');row.dataset.designKey=design.key;row.title=design.name;
+        const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=design.visible;checkbox.setAttribute('aria-label','Mostrar proyecto '+design.name);
+        checkbox.addEventListener('change',()=>annualProjects.setDesignVisible(design.key,checkbox.checked));
+        const dot=document.createElement('div');dot.className='model-color-dot';dot.style.background='#248bd1';
+        const name=document.createElement('div');name.className='model-name';name.textContent=design.name;
+        const status=document.createElement('span');status.className='model-status ok';status.textContent='Línea';
+        row.append(checkbox,dot,name,status);section.append(row);
+        const opacity=document.createElement('div');opacity.className='model-opacity-row'+(design.visible?' show':'');
+        const slider=document.createElement('input');slider.type='range';slider.className='opacity-slider';slider.min=5;slider.max=100;slider.value=Math.round(design.opacity*100);slider.setAttribute('aria-label','Opacidad de '+design.name);
+        const value=document.createElement('div');value.className='opacity-val';value.textContent=slider.value+'%';
+        slider.addEventListener('input',()=>{annualProjects.setDesignOpacity(design.key,Number(slider.value)/100);value.textContent=slider.value+'%';});
+        opacity.append(slider,value);section.append(opacity);
+      }
     });
     modelListEl.appendChild(surfaceLayers.panel);
     weeklyPlan?.mount();

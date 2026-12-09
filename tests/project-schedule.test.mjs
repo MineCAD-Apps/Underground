@@ -28,3 +28,14 @@ const circularReview=reviewProjects(book,[{...line,type:'CP'}]);animation.prepar
 const circularGeometry=animation.group.children[0].geometry;
 assert.equal(circularGeometry.attributes.position.count,144);assert.equal(circularGeometry.boundingBox.max.z-circularGeometry.boundingBox.min.z,2.75);assert.equal(animation.group.children[1].geometry.type,'CircleGeometry');animation.clear();
 console.log('PASS: perfil circular CP con diámetro alto del Xdata y perfil rectangular con ancho/alto del Xdata.');
+
+const second={...line,id:'CAD456',name:'Acceso',points:[[428810,2984000,1790],[428830,2984000,1790]]};
+const pair=reviewProjects({...book,days:[...book.days,{id:'B',name:'Acceso',date:'2026-12-02',metres:2}]},[line,second]);
+animation.prepare(pair,new THREE.Vector3(428800,2984000,1790));animation.setTime(dayNumber('2026-12-02')+.5);
+const identity=animation.group.children[0].geometry.uuid;
+animation.setWorkVisible('CAD123',false);animation.setTime(dayNumber('2026-12-02')+.75);
+assert.equal(animation.group.children[0].visible,false);assert.equal(animation.group.children[1].visible,false);assert.equal(animation.group.children[2].visible,true);
+animation.setWorkVisible('CAD123',true);assert.equal(animation.group.children[0].visible,true);assert.equal(animation.group.children[1].visible,true);
+animation.setWorkOpacity('CAD123',.43);assert.equal(animation.group.children[0].material.opacity,.43);assert.equal(animation.group.children[2].material.opacity,.28);assert.equal(animation.group.children[0].geometry.uuid,identity);
+animation.setAllVisible(false);assert.equal(animation.bounds(new THREE.Box3()),false);animation.setTime(0,true);assert(animation.group.children.every(m=>!m.visible));animation.setAllVisible(true);assert.equal(animation.group.children[0].visible,true);animation.clear();
+console.log('PASS: filtros individuales y de categoría persisten durante animación, con opacidad y tapas independientes.');

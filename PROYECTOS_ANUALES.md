@@ -4,6 +4,15 @@ En **Plan de producción → Plan anual** aparecen **Revisión de proyectos** y 
 El Excel es la fuente de actividades, fechas, precedencias y metros por día.
 El visor no arma ni reprograma el plan. Reproduce la programación publicada.
 
+La categoría **Proyectos** lista también las representaciones generadas desde
+`proyectos_diseno.json`, con el nombre de cada línea, su casilla y su opacidad.
+**Apagar todo / Encender todo** actúa sobre todas las obras de esa categoría.
+Los filtros individuales se conservan durante la animación y al actualizar los
+proyectos en la misma sesión. Se pueden mantener STL durante la transición o
+dejar `"proyectos": []` en `models.json`: las líneas se listan igualmente.
+La geometría completa se puede visualizar sin Excel anual; el Excel habilita
+la revisión de correspondencias, la animación temporal y el Gantt.
+
 ## Archivos por mina
 
 - `plan_anual_2026.xlsx`: contiene `Programa` y `Detalle diario`.
