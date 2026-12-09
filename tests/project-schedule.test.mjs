@@ -26,7 +26,7 @@ console.log('PASS: avances diarios reales, pausas, precedencias del Excel, revis
 
 const circularReview=reviewProjects(book,[{...line,type:'CP'}]);animation.prepare(circularReview,new THREE.Vector3(428800,2984000,1790));
 const circularGeometry=animation.group.children[0].geometry;
-assert.equal(circularGeometry.attributes.position.count,144);assert.equal(circularGeometry.boundingBox.max.z-circularGeometry.boundingBox.min.z,2.75);assert.equal(animation.group.children[1].geometry.type,'CircleGeometry');animation.clear();
+assert.equal(circularGeometry.attributes.position.count,144);assert.equal(circularGeometry.boundingBox.max.z-circularGeometry.boundingBox.min.z,2.75);animation.clear();
 console.log('PASS: perfil circular CP con diámetro alto del Xdata y perfil de túnel con ancho/alto del Xdata.');
 
 const second={...line,id:'CAD456',name:'Acceso',points:[[428810,2984000,1790],[428830,2984000,1790]]};

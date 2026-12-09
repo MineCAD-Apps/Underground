@@ -70,3 +70,5 @@ estación visible y una tapa de frente reutilizada; no vuelve a crear sólidos.
 Se respetan pausas y cambios de ritmo del Excel. Al ocultar la pestaña se pausa
 la reproducción. El plan semanal queda oculto temporalmente durante el modo de
 avance para evitar mezclar dos representaciones temporales distintas.
+
+La representación de cada línea de proyecto utiliza un manto continuo con anillos compartidos en los giros. Solo se cierran los extremos; el frente móvil se reutiliza y coincide con el recorte de avance. Se conserva el perfil abovedado sobre el piso y el CP centrado, sin cambiar los JSON de diseño.

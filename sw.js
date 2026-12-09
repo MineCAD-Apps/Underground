@@ -1,12 +1,10 @@
-const CACHE = 'visor-mina-v37-estilos-visuales';
+const CACHE = 'visor-mina-v38-textura-proyectos-continuos';
 
 const PRECACHE = [
   './',
   './index.html',
   './pointer-navigation.js?v=35',
-  './rock-material.js?v=37',
-  './rock-textures.js?v=37',
-  './rock-occlusion.js?v=37',
+  './rock-material.js?v=38',
   './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
   './section-dual-view.js?v=36',
@@ -15,11 +13,12 @@ const PRECACHE = [
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js',
-  './annual-projects.js?v=34',
+  './annual-projects.js?v=38',
   './print/xlsx-reader.js?v=30',
   './print/design-lines.js?v=30',
   './project-schedule.js',
-  './project-animation.js?v=33',
+  './project-animation.js?v=38',
+  './project-sweep.js?v=38',
   './project-profile.js?v=33',
   './print/production-data.js',
   './print/weekly-volumes.js',
