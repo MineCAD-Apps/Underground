@@ -1,7 +1,7 @@
 export const WEEK_COLORS = [0x15b8e8, 0xef9b24, 0xa967dd, 0x32b879, 0xed5977, 0xb9aa38];
 export const workKey = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
 const addDays = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
-const displayDate = date => date.split('-').reverse().join('/');
+const displayDate = date => { const [year, month, day] = date.split('-'); return day + '/' + month + '/' + year.slice(-2); };
 export const weekLabel = (week, end) => displayDate(week) + ' - ' + displayDate(end || addDays(week, 6));
 export function expandFlexiblePlan(weeks, year) {
   if (!Number.isInteger(year) || year < 1900 || year > 2199) throw Error('Indica el año inicial del formato flexible (1900–2199).');

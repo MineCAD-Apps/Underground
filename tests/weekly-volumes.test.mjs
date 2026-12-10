@@ -12,7 +12,7 @@ const lines = normalizeDesignLines({ version: 1, lineas: [{ nombre: 'Rampa', anc
 const periods = [ { month: 12, yearOffset: 0, startDay: 2, endDay: 8, advances: [{ name: 'Rampa', metres: 15 }] }, { month: 12, yearOffset: 0, startDay: 9, endDay: 15, advances: [{ name: 'Rampa', metres: 15 }] } ];
 const values = expandFlexiblePlan(periods, 2026), plan = buildMonthlyPlan(values.days, lines, '2026-12', values.periods);
 assert.equal(plan.shown, 30); assert.equal(plan.segments.length, 3);
-assert.equal(plan.legend[0].text, '02/12/2026 - 08/12/2026');
+assert.equal(plan.legend[0].text, '02/12/26 - 08/12/26');
 const vertices = prismVertices(THREE, plan.segments[0], origin);
 assert.equal(vertices.length, 108); assert(vertices.every(Number.isFinite));
 const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)); geometry.computeBoundingBox();

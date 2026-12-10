@@ -1,4 +1,4 @@
-import { weeklyAnchors } from './weekly-volumes.js';
+import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
@@ -130,8 +130,8 @@ function miningHatch(doc, THREE, mining, source, origin, rect, monochrome) {
 function workMarkers(doc, THREE, mining, source, origin, rect) {
   if (!mining?.works?.length || source.id !== 'plan') return;
   const obstacles = projectMiningPlan(THREE, mining.segments, source.camera, origin, rect.w, rect.h, mining.elevation).flatMap(group => group.polygons);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
-  if (mining.labels || mining.labelPlans?.length) obstacles.push(...dateLabelObstacles((mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation)), source.camera, rect.w, rect.h, text => doc.getTextWidth(text), 6 * 25.4 / 72, 1));
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
+  if (mining.labels || mining.labelPlans?.length) obstacles.push(...dateLabelObstacles((mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation)), source.camera, rect.w, rect.h, text => doc.getTextWidth(text), WEEK_DATE_STYLE.pdfPoints * 25.4 / 72, 1));
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
   const markers = layoutWorkMarkers(THREE, mining.works, source.camera, origin, rect.w, rect.h, { fontSize: 6.5 * 25.4 / 72, gap: .8, maxWidth: 38, measureText: text => doc.getTextWidth(text), elevation: mining.elevation, viewId: source.id, obstacles });
   doc.setDrawColor(60); doc.setTextColor(30); doc.setLineWidth(.15);
@@ -200,7 +200,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
       if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
         for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {
           const p = anchor.point.project(source.camera);
           if (p.z < -1 || p.z > 1 || Math.abs(p.x) > .98 || Math.abs(p.y) > .9) continue;

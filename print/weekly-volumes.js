@@ -1,3 +1,4 @@
+export const WEEK_DATE_STYLE = Object.freeze({ pixels: 14, pdfPoints: 8.4, offset: 10 });
 // Shared by the 3D viewer, the two orthographic views and the PDF capture.
 export function prismVertices(THREE, segment, origin, elevation = 'floor') {
   const a = new THREE.Vector3(...segment.a), b = new THREE.Vector3(...segment.b);
@@ -51,11 +52,11 @@ export function weeklyAnchors(THREE, plan, origin, elevation = 'floor') {
   });
 }
 export function drawWeeklyDates(ctx, anchors, camera, width, height, light, monochrome = false, matrix = null) {
-  ctx.save(); ctx.font = '10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.save(); ctx.font = WEEK_DATE_STYLE.pixels + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   for (const anchor of anchors) {
     const p = anchor.point.clone(); if (matrix) p.applyMatrix4(matrix); p.project(camera);
     if (p.z < -1 || p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
-    ctx.save(); ctx.translate((p.x + 1) * width / 2 + 8, (1 - p.y) * height / 2); ctx.rotate(-Math.PI / 2);
+    ctx.save(); ctx.translate((p.x + 1) * width / 2 + WEEK_DATE_STYLE.offset, (1 - p.y) * height / 2); ctx.rotate(-Math.PI / 2);
     ctx.lineWidth = 3; ctx.strokeStyle = light ? '#ffffff' : '#0d1117'; ctx.strokeText(anchor.text, 0, 0);
     ctx.fillStyle = monochrome ? '#000000' : '#' + anchor.color.toString(16).padStart(6, '0'); ctx.fillText(anchor.text, 0, 0); ctx.restore();
   }
