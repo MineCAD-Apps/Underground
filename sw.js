@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v41-nombres-plano';
+const CACHE = 'visor-mina-v42-geologia-apagada';
 
 const PRECACHE = [
   './',

@@ -975,7 +975,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
             path: path + mn,
             color: CATEGORY_COLORS[category] ?? CATEGORY_COLORS.topografia,
             mesh: null,
-            visible: true,
+            visible: category !== 'geologia',
             opacity: category === 'proyectos' ? 0.18 : 1.0,
             status: 'pending',
           }))
