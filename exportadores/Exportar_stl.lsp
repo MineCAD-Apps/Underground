@@ -29,7 +29,7 @@
 (defun stl:export-all ( / outDir ss i ent layName layTable
                        modelLists jsonPath fh origFiledia
                        pair category stlPath fileName count failed name contourTable surfacePath manifestWritten planData planPath projectData projectPath *error* )
-  (setq origFiledia (getvar "FILEDIA"))
+  (setq origFiledia (getvar "FILEDIA") stl:*design-errors* (ssadd))
   ;; Restaura FILEDIA incluso si se interrumpe el comando.
   (defun *error* ( msg )
     (if fh (progn (close fh) (setq fh nil)))
@@ -404,37 +404,100 @@
 ;; Devuelve (numero-de-errores registro...). No cambia direccion ni layers.
 (defun stl:plan-data () (stl:design-data "PROY_DISENO_SEMANAL"))
 (defun stl:project-data () (stl:design-data "PROY_DISENO_GENERAL"))
-(defun stl:design-data (prefix / selection index entity data layer flags xd pair tag name width height points records errors names key textIndex kind category)
-  (setq selection (ssget "_X" '((0 . "POLYLINE"))) index 0 errors 0)
+(defun stl:design-error (entity layer handle name reasons / reason)
+  (if (null stl:*design-errors*) (setq stl:*design-errors* (ssadd)))
+  (ssadd entity stl:*design-errors*)
+  (princ (strcat "\nDiseno invalido [" layer "] handle " handle
+    (if (and (eq (type name) 'STR) (/= (vl-string-trim " " name) "")) (strcat " - " name) "") ":"))
+  (foreach reason reasons (princ (strcat "\n  - " reason)))
+)
+
+(defun stl:design-data (prefix / selection index entity data layer handle flags entityType xd pair tag name width height widthTag heightTag widthValue heightValue points pointResult records errors names key textIndex kind category reasons duplicate)
+  ;; Include other curve types so a 2D polyline or LINE is diagnosed, not ignored.
+  (setq selection (ssget "_X" '((0 . "POLYLINE,LWPOLYLINE,LINE,SPLINE,ARC,CIRCLE,ELLIPSE"))) index 0 errors 0)
   (if selection (repeat (sslength selection)
     (setq entity (ssname selection index) index (1+ index) data (entget entity)
-          layer (cdr (assoc 8 data)) flags (cond ((cdr (assoc 70 data))) (T 0)))
+          layer (cdr (assoc 8 data)) handle (cdr (assoc 5 data)) entityType (cdr (assoc 0 data))
+          flags (cond ((cdr (assoc 70 data))) (T 0)))
     (if (or (= (strcase layer) prefix) (= (substr (strcase layer) 1 (1+ (strlen prefix))) (strcat prefix "_")))
       (progn
         (setq xd (cdadr (assoc -3 (entget entity '("LINE_XDATA_FIJOS")))))
-        (setq tag nil name nil width nil height nil points nil textIndex -1 kind "" category "")
+        (setq tag nil name nil width nil height nil points nil textIndex -1 kind "" category ""
+              widthTag nil heightTag nil widthValue nil heightValue nil reasons nil duplicate nil)
         (foreach pair xd
           (cond
             ((= (car pair) 1000)
               (setq textIndex (1+ textIndex))
               (cond ((= textIndex 0) (setq name (cdr pair))) ((= textIndex 1) (setq kind (cdr pair))) ((= textIndex 2) (setq category (cdr pair)))))
-            ((= (car pair) 1070) (setq tag (cdr pair)))
+            ((= (car pair) 1070)
+              (setq tag (cdr pair))
+              (cond ((equal tag 3) (setq widthTag T)) ((equal tag 4) (setq heightTag T))))
             ((= (car pair) 1040)
-              (cond ((equal tag 3) (setq width (cdr pair))) ((equal tag 4) (setq height (cdr pair)))))))
-        (setq key (if name (strcase (vl-string-trim " " name)) ""))
-        (if (and (= 8 (logand flags 89)) (/= key "")
-                 (numberp width) (> width 0.0) (numberp height) (> height 0.0)
-                 (not (member key names)))
+              (cond ((equal tag 3) (setq width (cdr pair) widthValue T)) ((equal tag 4) (setq height (cdr pair) heightValue T))))))
+        (setq key (if (eq (type name) 'STR) (strcase (vl-string-trim " \t\r\n" name)) ""))
+        (cond
+          ((= entityType "LWPOLYLINE")
+            (setq reasons (append reasons (list "Es una polilinea ligera 2D (LWPOLYLINE), no una 3DPOLY."))))
+          ((/= entityType "POLYLINE")
+            (setq reasons (append reasons (list (strcat "Tipo de objeto " entityType ": se requiere una polilinea 3D (3DPOLY).")))))
+          ((/= 0 (logand flags 80))
+            (setq reasons (append reasons (list "Es una malla poligonal o polyface, no una polilinea 3D de diseno."))))
+          ((= 0 (logand flags 8))
+            (setq reasons (append reasons (list "Es una POLYLINE 2D: no tiene activado el indicador de polilinea 3D.")))))
+        (if (and (member entityType '("POLYLINE" "LWPOLYLINE")) (/= 0 (logand flags 1)))
+          (setq reasons (append reasons (list "La polilinea esta cerrada. El diseno debe ser una 3DPOLY abierta."))))
+        (if (null xd)
+          (setq reasons (append reasons (list "No tiene Xdata de la aplicacion LINE_XDATA_FIJOS. Asigna los datos a esta entidad.")))
           (progn
-            (setq points (stl:contour-points entity))
-            (if (> (length points) 1)
-              (setq records (cons (list entity name width height points kind category) records) names (cons key names))
-              (progn (setq errors (1+ errors)) (princ (strcat "\nDiseno sin vertices: " layer)))))
+            (if (= key "") (setq reasons (append reasons (list "Falta el nombre de la obra: el primer texto del Xdata esta ausente o vacio."))))
+            (cond
+              ((not widthTag) (setq reasons (append reasons (list "Falta el campo 3 (ANCHO) en LINE_XDATA_FIJOS."))))
+              ((not widthValue) (setq reasons (append reasons (list "El campo 3 (ANCHO) existe, pero no tiene un valor real con codigo DXF 1040."))))
+              ((not (numberp width)) (setq reasons (append reasons (list "El ANCHO no es un numero."))))
+              ((<= width 0.0) (setq reasons (append reasons (list (strcat "ANCHO = " (vl-princ-to-string width) "; debe ser mayor que cero."))))))
+            (cond
+              ((not heightTag) (setq reasons (append reasons (list "Falta el campo 4 (ALTO) en LINE_XDATA_FIJOS."))))
+              ((not heightValue) (setq reasons (append reasons (list "El campo 4 (ALTO) existe, pero no tiene un valor real con codigo DXF 1040."))))
+              ((not (numberp height)) (setq reasons (append reasons (list "El ALTO no es un numero."))))
+              ((<= height 0.0) (setq reasons (append reasons (list (strcat "ALTO = " (vl-princ-to-string height) "; debe ser mayor que cero."))))))))
+        (if (/= key "")
+          (if (setq duplicate (cdr (assoc key names)))
+            (setq reasons (append reasons (list (strcat "Nombre de obra duplicado: " name ". Ya aparece en la entidad con handle " duplicate "."))))
+            (setq names (cons (cons key handle) names))))
+        (if (and (= entityType "POLYLINE") (= 8 (logand flags 89)))
           (progn
-            (setq errors (1+ errors))
-            (princ (strcat "\nDiseno invalido [" layer "] handle " (cdr (assoc 5 data))
-              ": requiere 3DPOLY abierta, nombre unico y ancho/alto positivos en LINE_XDATA_FIJOS."))))))))
+            (setq pointResult (vl-catch-all-apply 'stl:contour-points (list entity)))
+            (if (vl-catch-all-error-p pointResult)
+              (setq reasons (append reasons (list (strcat "No se pudieron leer los vertices: " (vl-catch-all-error-message pointResult)))))
+              (progn
+                (setq points pointResult)
+                (cond
+                  ((< (length points) 2)
+                    (setq reasons (append reasons (list (strcat "Solo se encontraron " (itoa (length points)) " vertices; se requieren al menos dos.")))))
+                  ((not (vl-every '(lambda (point) (and (listp point) (= (length point) 3) (vl-every 'numberp point))) points))
+                    (setq reasons (append reasons (list "Hay vertices con coordenadas X/Y/Z ausentes o no numericas."))))
+                  ((vl-every '(lambda (point) (equal point (car points) 1e-8)) (cdr points))
+                    (setq reasons (append reasons (list "Todos los vertices coinciden: la linea tiene longitud cero."))))
+                  ((and (> (length points) 2) (equal (car points) (last points) 1e-8))
+                    (setq reasons (append reasons (list "El primer y ultimo vertice coinciden: el trazado se cierra aunque su propiedad Cerrada indique No.")))))))))
+        (if reasons
+          (progn (setq errors (1+ errors)) (stl:design-error entity layer handle name reasons))
+          (setq records (cons (list entity name width height points kind category) records)))))))
+  (if (> errors 0)
+    (princ (strcat "\nValidacion: " (itoa (length records)) " disenos correctos y " (itoa errors)
+      " invalidos. EXPORTERRORES selecciona las entidades con error.")))
   (cons errors (reverse records))
+)
+
+(defun c:EXPORTERRORES (/ selection index entity)
+  (setq selection (ssadd) index 0)
+  (if stl:*design-errors* (repeat (sslength stl:*design-errors*)
+    (setq entity (ssname stl:*design-errors* index) index (1+ index))
+    (if (entget entity) (ssadd entity selection))))
+  (if (> (sslength selection) 0)
+    (progn (sssetfirst nil selection) (princ (strcat "\nSeleccionadas " (itoa (sslength selection)) " entidades del ultimo intento de exportacion.")))
+    (princ "\nNo hay entidades con error en el ultimo intento de exportacion de este dibujo."))
+  (princ)
 )
 (defun stl:plan-content (stream records / record entity first-line first-point point)
   (write-line "{\"version\":1,\"coordenadas\":\"WCS\",\"unidades\":\"m\",\"lineas\":[" stream)
@@ -460,6 +523,7 @@
 )
 ;; Exporta solo disenos. No reemplaza un JSON valido por un plan vacio.
 (defun c:EXPORTPLAN (/ directory data)
+  (setq stl:*design-errors* (ssadd))
   (setq directory (stl:browse-for-folder "Carpeta de la mina para Proy_Diseno_Semanal.json"))
   (if directory
     (progn
@@ -500,13 +564,14 @@
               (if backup (vl-file-rename backup path))
               (if temporary (vl-file-delete temporary))
               (princ (strcat "\nNo se pudo reemplazar " path ".")) nil)))))
-    nil)
+    (progn (princ (strcat "\nNo se pudo crear el archivo temporal de exportacion en: " (vl-filename-directory path) ". Comprueba que la carpeta permita escribir archivos.")) nil))
 )
 
 
 
 ;; Proyectos completos: conservar el inicio original y la longitud completa.
 (defun c:EXPORTPROY (/ directory data path)
+  (setq stl:*design-errors* (ssadd))
   (setq directory (stl:browse-for-folder "Carpeta de la mina para Proy_Diseno_General.json"))
   (if directory
     (progn
