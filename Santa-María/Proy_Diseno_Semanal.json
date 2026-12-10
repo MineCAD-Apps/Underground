@@ -1,5 +1,11 @@
 {"version":1,"coordenadas":"WCS","unidades":"m","lineas":[
-{"id":"1700","nombre":"C-Rampa Negativa 5020","layer":"Plan_Diseno_SM","ancho":3.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"174A","nombre":"C-pozo 1895-400","tipo":"CP","categoria":"P","layer":"Proy_Diseno_Semanal_Dic","ancho":1.60000000,"alto":1.60000000,"cerrada":false,"vertices":[
+[426404.81800000,2959954.39800000,1898.53000000]
+,
+[426407.98800000,2959952.56800000,1906.44960527]
+]}
+,
+{"id":"1700","nombre":"C-Rampa Negativa 5020","tipo":"R","categoria":"P","layer":"Proy_Diseno_Semanal_Dic","ancho":3.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426009.19900000,2959889.83000000,1888.96700000]
 ,
 [426007.10043420,2959890.40807709,1888.73563893]
@@ -47,13 +53,13 @@
 [426069.29981825,2959873.02429128,1879.00000000]
 ]}
 ,
-{"id":"16DD","nombre":"Frente 1898-272 Pte","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"16DD","nombre":"Frente 1898-272 Pte","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426247.30998112,2959902.22115000,1897.66100000]
 ,
 [426218.09904351,2959895.38586479,1897.66100000]
 ]}
 ,
-{"id":"16B9","nombre":"Rampa General a 1880","layer":"Plan_Diseno_SM","ancho":3.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"16B9","nombre":"Rampa General a 1880","tipo":"R","categoria":"P","layer":"Proy_Diseno_Semanal_Dic","ancho":3.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426415.42000000,2959921.01900000,1896.36100000]
 ,
 [426416.20232663,2959919.32328755,1896.13700429]
@@ -117,25 +123,19 @@
 [426503.95810531,2959950.74448511,1879.00000000]
 ]}
 ,
-{"id":"168D","nombre":"Frente 1898-272 Ote","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"168D","nombre":"Frente 1898-272 Ote","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426289.73270885,2959919.09223643,1898.02700000]
 ,
 [426292.99021679,2959922.19685267,1898.02700000]
 ]}
 ,
-{"id":"1688","nombre":"Frente 1910-503","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"1688","nombre":"Frente 1910-503","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426481.18500000,2959977.21300000,1910.88400000]
 ,
 [426454.04096213,2959989.98802283,1910.88400000]
 ]}
 ,
-{"id":"1680","nombre":"C-Pozo 1895-400","layer":"Plan_Diseno_SM","ancho":1.80000000,"alto":1.80000000,"cerrada":false,"vertices":[
-[426391.60541597,2959957.09162566,1897.47991115]
-,
-[426386.46190536,2959955.69247076,1907.67403497]
-]}
-,
-{"id":"167B","nombre":"Frente 1895-398 Ote","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"167B","nombre":"Frente 1895-398 Ote","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426424.41500000,2959954.45900000,1895.27500000]
 ,
 [426440.17378481,2959957.64016051,1895.27500000]
@@ -143,19 +143,19 @@
 [426565.49562447,2959970.98368824,1895.27500000]
 ]}
 ,
-{"id":"1676","nombre":"Frente 1895-398 Pte","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"1676","nombre":"Frente 1895-398 Pte","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426391.19500000,2959949.64600000,1895.30000000]
 ,
 [426366.46808596,2959945.96093258,1895.30000000]
 ]}
 ,
-{"id":"166F","nombre":"Frente 1930-430","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"166F","nombre":"Frente 1930-430","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426483.89359247,2960041.80921408,1928.46196763]
 ,
 [426518.95740793,2960090.49729111,1928.46196763]
 ]}
 ,
-{"id":"1660","nombre":"Frente 1910-420 Nte","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"1660","nombre":"Frente 1910-420 Nte","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426435.44400000,2959986.15900000,1907.63600000]
 ,
 [426435.47665912,2959987.68850713,1907.63600000]
@@ -163,7 +163,7 @@
 [426512.30166868,2960097.42127559,1907.63600000]
 ]}
 ,
-{"id":"1651","nombre":"Frente 1910 Pte","layer":"Plan_Diseno_SM","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
+{"id":"1651","nombre":"Frente 1910 Pte","tipo":"F","categoria":"D","layer":"Proy_Diseno_Semanal_Dic","ancho":2.50000000,"alto":3.00000000,"cerrada":false,"vertices":[
 [426385.35400000,2959948.27400000,1906.33100000]
 ,
 [426355.83540763,2959942.92117790,1906.33100000]
