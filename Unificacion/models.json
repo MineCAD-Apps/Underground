@@ -22,6 +22,12 @@
     "Nivel 1780 Frente 250.stl",
     "Rampa General.stl"
   ],
+  "seccionesGeologicas": {
+    "start": [428547.164, 2983845.304],
+    "end": [428912.924, 2983959.015],
+    "positiveDirection": [-1, 1],
+    "spacing": 10
+  },
   "geologia": [
     "Geo_Proyección veta.stl"
   ],

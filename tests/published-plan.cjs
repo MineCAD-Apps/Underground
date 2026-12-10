@@ -50,8 +50,11 @@ function cubeStl() {
   await frame.fill('#azimuth','90');await frame.locator('#azimuth').dispatchEvent('change');
   await page.screenshot({path:path.join(root,'tests/geological-grid-50m.png')});
   const [geology]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await geology.saveAs(path.join(root,'tests/geological-grid.pdf'));
-  await page.getByText('Unificacion',{exact:true}).click();await frame.waitForFunction(()=>document.getElementById('grid-plan-mode').hidden);
-  assert(await frame.locator('#grid-section-label').isHidden());
+  await page.getByText('Unificacion',{exact:true}).click();await frame.waitForFunction(()=>document.getElementById('drawing').textContent==='Unificacion');
+  assert(await frame.locator('#grid-plan-mode').isVisible());
+  await frame.selectOption('#grid-plan-mode','sections'); assert(await frame.locator('#grid-section-label').isVisible());
+  assert.equal(await frame.inputValue('#grid-section-step'),'10');
+  await page.screenshot({path:path.join(root,'tests/geological-grid-unificacion.png')});
   console.log('PASS: retícula geológica por mina, separaciones independientes, giro, ambos sistemas y PDF.');
   assert.deepEqual(errors,[]);
  } catch(e) { console.error('ESTADO',await page.locator('#production-tree').textContent());throw e; }

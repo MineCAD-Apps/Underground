@@ -3,9 +3,10 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {gridGeometry,gridForView,gridLabel,gridLabelAnchors} from '../print/coordinate-grid.js';
 const THREE=createRequire(import.meta.url)('../vendor/three.min.js');
-const definition=JSON.parse(readFileSync(new URL('../Santa-María/models.json',import.meta.url))).seccionesGeologicas;
+for (const [mine, expectedSign] of [['Santa-María', 1], ['Unificacion', -1]]) {
+const definition=JSON.parse(readFileSync(new URL('../'+mine+'/models.json',import.meta.url))).seccionesGeologicas;
 const dx=definition.end[0]-definition.start[0],dy=definition.end[1]-definition.start[1],len=Math.hypot(dx,dy),normal=[-dy/len,dx/len];
-assert(normal[0]>0&&normal[1]>0);
+assert(normal[0]*expectedSign>0&&normal[1]>0);
 assert.equal(gridLabel({axis:'S',value:0}),'0+000');assert.equal(gridLabel({axis:'S',value:10}),'0+010');assert.equal(gridLabel({axis:'S',value:-100}),'0-100');assert.equal(gridLabel({axis:'S',value:1234.5}),'1+234.5');
 const origin=new THREE.Vector3(...definition.start,1800),width=1000,height=700,inverse=new THREE.Matrix4().makeRotationX(Math.PI/2);
 for(const azimuth of [0,90,345]) {
@@ -26,4 +27,5 @@ for(const azimuth of [0,90,345]) {
  assert(gridGeometry(THREE,'plan',camera,origin,width,height,.001,definition).dense);
  assert.throws(()=>gridGeometry(THREE,'plan',camera,origin,width,height,0,definition));
 }
-console.log('PASS: offsets perpendiculares NE positivos y SW negativos, línea cero exacta, azimuths 0/90/345, etiquetas en ambos bordes, modos XY/secciones/ambas y protección de densidad.');
+}
+console.log('PASS: Santa María NE / Unificación NW, offsets perpendiculares positivos al lado correcto, línea cero exacta, azimuths 0/90/345, etiquetas en ambos bordes, modos XY/secciones/ambas y protección de densidad.');
