@@ -1,5 +1,5 @@
 import { projectMiningPlan, drawMiningPlan } from './mining-geometry.js';
-import { layoutWorkMarkers, drawWorkMarkers } from './work-markers.js';
+import { layoutWorkMarkers, drawWorkMarkers, dateLabelObstacles } from './work-markers.js';
 import { createWeeklyVolumes, weeklyAnchors, drawWeeklyDates } from './weekly-volumes.js';
 import { combinedPlan } from './production-data.js';
 
@@ -22,7 +22,10 @@ export function createMiningPlan({ THREE, getOrigin, invalidate }) {
       const projected = projectMiningPlan(THREE, current.segments, view.camera, getOrigin(), view.width, view.height);
       if (monochrome) drawMiningPlan(ctx, projected, true);
       for (const record of records) if (record.enabled && record.labels) drawWeeklyDates(ctx, weeklyAnchors(THREE, record.plan, getOrigin()), view.camera, view.width, view.height, light, monochrome);
-      drawWorkMarkers(ctx, layoutWorkMarkers(THREE, current.works, view.camera, getOrigin(), view.width, view.height, { elevation: 'floor', viewId: view.id, obstacles: projected.flatMap(g => g.polygons) }), light, monochrome);
+      ctx.save(); ctx.font = '10px Arial';
+      const dateObstacles = dateLabelObstacles(records.filter(r => r.enabled && r.labels).flatMap(r => weeklyAnchors(THREE, r.plan, getOrigin())), view.camera, view.width, view.height, text => ctx.measureText(text).width, 10, 8);
+      ctx.restore();
+      drawWorkMarkers(ctx, layoutWorkMarkers(THREE, current.works, view.camera, getOrigin(), view.width, view.height, { measureText: text => { ctx.save(); ctx.font = 'bold 10px Arial'; const w = ctx.measureText(text).width; ctx.restore(); return w; }, elevation: 'floor', viewId: view.id, obstacles: [...projected.flatMap(g => g.polygons), ...dateObstacles] }), light, monochrome);
     },
     bounds() {
       const box = new THREE.Box3(), origin = getOrigin(); if (!current) return box;

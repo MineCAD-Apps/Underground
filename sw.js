@@ -1,8 +1,9 @@
-const CACHE = 'visor-mina-v40-escenario-jumbo-marzo';
+const CACHE = 'visor-mina-v41-nombres-plano';
 
 const PRECACHE = [
   './',
   './index.html',
+  './viewer-update.js?v=41',
   './pointer-navigation.js?v=35',
   './rock-material.js?v=38',
   './orthographic-depth.js?v=36',
@@ -57,7 +58,7 @@ const PRECACHE = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(PRECACHE))
+    caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(url => new Request(url, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -65,7 +66,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('visor-mina-') && k !== CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -77,7 +78,7 @@ self.addEventListener('fetch', event => {
   if (url.pathname.endsWith('.xlsx') || /\/Proy_Diseno_(?:General|Semanal)(?:_\d{4}-\d{2})?\.json$/i.test(url.pathname) || url.pathname.endsWith('models.json') || url.pathname.endsWith('zones.json')) {
     event.respondWith(caches.open(CACHE).then(async cache => {
       try {
-        const response = await fetch(event.request);
+        const response = await fetch(event.request, { cache: 'no-cache' });
         if (response.ok) await cache.put(event.request, response.clone());
         return response;
       } catch (error) {
@@ -95,7 +96,7 @@ self.addEventListener('fetch', event => {
       caches.open(CACHE).then(cache =>
         cache.match(event.request).then(cached => {
           if (cached) return cached;
-          return fetch(event.request).then(response => {
+          return fetch(event.request, { cache: 'no-cache' }).then(response => {
             if (response.ok) cache.put(event.request, response.clone());
             return response;
           });
@@ -107,7 +108,7 @@ self.addEventListener('fetch', event => {
 
   // Network-first for everything else
   event.respondWith(
-    fetch(event.request).catch(() =>
+    fetch(event.request, { cache: 'no-cache' }).catch(() =>
       caches.match(event.request)
     )
   );

@@ -1,0 +1,20 @@
+const {chromium}=require(process.env.MINECAD_PLAYWRIGHT_MODULE||'playwright');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),requests=[];
+const server=http.createServer((req,res)=>{try{requests.push({url:req.url,cache:req.headers['cache-control']});const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname),file=path.resolve(root,'.'+(p.endsWith('/')?p+'index.html':p));if(!file.startsWith(root+path.sep))throw Error('outside');res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.json')?'application/json':file.endsWith('.html')?'text/html':'application/octet-stream');res.end(fs.readFileSync(file));}catch{res.writeHead(404);res.end();}});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.MINECAD_CHROMIUM_EXECUTABLE,headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try{
+ const context=await browser.newContext(),page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port+'/');
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await page.evaluate(async()=>{await (await caches.open('visor-mina-old')).put('/stale',new Response('old'));await (await caches.open('other-app')).put('/keep',new Response('keep'));});
+ await Promise.all([page.waitForURL(/actualizar=\d+/),page.click('#btn-refresh-viewer')]);
+ await page.waitForSelector('#btn-refresh-viewer');
+ assert(await page.evaluate(async()=>!await caches.has('visor-mina-old')&&await caches.has('other-app')));
+ assert(requests.some(r=>r.url.includes('index.html?actualizar=')&&/max-age=0|no-cache|no-store/.test(r.cache)));
+ await page.evaluate(async()=>{const r=await navigator.serviceWorker.ready;if(r.active.state!=='activated')await new Promise(resolve=>r.active.addEventListener('statechange',()=>{if(r.active.state==='activated')resolve();}));});
+ await page.evaluate(async()=>{await (await caches.open('visor-mina-offline')).put('/keep',new Response('offline'));});
+ await context.setOffline(true);const dialog=page.waitForEvent('dialog');await page.click('#btn-refresh-viewer');const warning=await dialog;assert.match(warning.message(),/No se pudo actualizar/);await warning.accept();
+ await page.waitForFunction(()=>!document.getElementById('btn-refresh-viewer').disabled);
+ assert(await page.evaluate(()=>caches.has('visor-mina-offline')));await context.setOffline(false);
+ console.log('PASS: botón real actualiza con service worker activo, limpia caché del visor, conserva otras aplicaciones y protege copia sin conexión.');
+}finally{await browser.close();await new Promise(r=>server.close(r));}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

@@ -525,6 +525,9 @@
   <div class="sep"></div>
   <div id="zone-label">—</div>
   <button class="top-btn" id="btn-tools-toggle" title="Herramientas" aria-label="Abrir herramientas" aria-expanded="false">⚙</button>
+  <button class="top-btn" id="btn-refresh-viewer" title="Actualizar visor: cargar última versión" aria-label="Actualizar visor: cargar última versión">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5M19 12a7 7 0 0 0-12-5L4 10m16 4-3 3A7 7 0 0 1 5 12"/></svg>
+  </button>
   <button class="top-btn" id="btn-fullscreen" title="Pantalla completa">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -684,6 +687,8 @@ import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=36';
+import { bindViewerRefresh } from './viewer-update.js?v=41';
+bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=40';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=39';
 import { createViewerPrint } from './viewer-print.js?v=29';
@@ -1962,7 +1967,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

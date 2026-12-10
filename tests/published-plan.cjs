@@ -36,6 +36,8 @@ function cubeStl() {
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent.includes('diciembre de 2026'),{timeout:60000});
   console.log('IMPRESION',await frame.locator('#mining-badge').textContent());
   await page.screenshot({path:path.join(root,'tests/published-santa-print.png')});
+  await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
+  const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]); await download.saveAs(path.join(root,'tests/published-santa-print.pdf'));
   assert.deepEqual(errors,[]);
  } catch(e) { console.error('ESTADO',await page.locator('#production-tree').textContent());throw e; }
  finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

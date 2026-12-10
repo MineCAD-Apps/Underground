@@ -2,7 +2,7 @@ import { weeklyAnchors } from './weekly-volumes.js';
 import { gridGeometry, gridLabel } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
-import { combineWorkLegend, layoutWorkMarkers } from './work-markers.js';
+import { combineWorkLegend, layoutWorkMarkers, dateLabelObstacles } from './work-markers.js';
 
 export const PAPER = { letter: [279.4, 215.9], tabloid: [431.8, 279.4], a3: [420, 297], archd: [900, 600] };
 export function printColor(color, monochrome = false) { return monochrome || color === 0xffffff ? 0x000000 : color; }
@@ -130,18 +130,15 @@ function miningHatch(doc, THREE, mining, source, origin, rect, monochrome) {
 function workMarkers(doc, THREE, mining, source, origin, rect) {
   if (!mining?.works?.length || source.id !== 'plan') return;
   const obstacles = projectMiningPlan(THREE, mining.segments, source.camera, origin, rect.w, rect.h, mining.elevation).flatMap(group => group.polygons);
-  const markers = layoutWorkMarkers(THREE, mining.works, source.camera, origin, rect.w, rect.h, { radius: 1.8, gap: .6, elevation: mining.elevation, viewId: source.id, obstacles });
-  doc.setDrawColor(40); doc.setFillColor(40); doc.setLineWidth(.18);
-  for (const marker of markers) if (marker.leader) {
-    const [a, b] = marker.leader; doc.line(rect.x + a[0], rect.y + a[1], rect.x + b[0], rect.y + b[1]);
-    doc.circle(rect.x + marker.anchor[0], rect.y + marker.anchor[1], .35, 'F');
-  }
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
+  if (mining.labels || mining.labelPlans?.length) obstacles.push(...dateLabelObstacles((mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation)), source.camera, rect.w, rect.h, text => doc.getTextWidth(text), 6 * 25.4 / 72, 1));
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
+  const markers = layoutWorkMarkers(THREE, mining.works, source.camera, origin, rect.w, rect.h, { fontSize: 6.5 * 25.4 / 72, gap: .8, maxWidth: 38, measureText: text => doc.getTextWidth(text), elevation: mining.elevation, viewId: source.id, obstacles });
+  doc.setDrawColor(60); doc.setTextColor(30); doc.setLineWidth(.15);
   for (const marker of markers) {
-    const x = rect.x + marker.x, y = rect.y + marker.y;
-    doc.circle(x, y, marker.radius, 'S');
-    doc.setTextColor(30); doc.setFont('helvetica', 'bold'); doc.setFontSize(String(marker.number).length > 2 ? 4.7 : 5.6);
-    doc.text(String(marker.number), x, y, { align: 'center', baseline: 'middle' });
+    const [a, b] = marker.leader; doc.line(rect.x + a[0], rect.y + a[1], rect.x + b[0], rect.y + b[1]);
   }
+  for (const marker of markers) marker.lines.forEach((line, i) => doc.text(line, rect.x + marker.x, rect.y + marker.y + i * marker.lineHeight, { baseline: 'top' }));
 }
 function vectorGrid(doc, geometry, source, rect) {
   if (geometry.dense) throw Error('Aumenta la separación de coordenadas antes de exportar.');
@@ -204,7 +201,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       if (source.grid.enabled) vectorGrid(doc, gridGeometry(THREE, source.id, source.camera, origin, source.width, source.height, source.grid.spacing), source, rect);
       if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
-        doc.setFontSize(6);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(6);
         for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {
           const p = anchor.point.project(source.camera);
           if (p.z < -1 || p.z > 1 || Math.abs(p.x) > .98 || Math.abs(p.y) > .9) continue;
