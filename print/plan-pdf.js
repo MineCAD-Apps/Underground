@@ -1,5 +1,5 @@
 import { weeklyAnchors } from './weekly-volumes.js';
-import { gridGeometry, gridLabel } from './coordinate-grid.js';
+import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
 import { combineWorkLegend, layoutWorkMarkers, dateLabelObstacles } from './work-markers.js';
@@ -141,14 +141,13 @@ function workMarkers(doc, THREE, mining, source, origin, rect) {
   for (const marker of markers) marker.lines.forEach((line, i) => doc.text(line, rect.x + marker.x, rect.y + marker.y + i * marker.lineHeight, { baseline: 'top' }));
 }
 function vectorGrid(doc, geometry, source, rect) {
-  if (geometry.dense) throw Error('Aumenta la separación de coordenadas antes de exportar.');
+  if (geometry.dense) throw Error('Aumenta la separación de la retícula antes de exportar.');
   const sx = rect.w / source.width, sy = rect.h / source.height;
   doc.setDrawColor(175); doc.setLineWidth(.1);
   for (const line of geometry.lines) doc.line(rect.x + line.a[0] * sx, rect.y + line.a[1] * sy, rect.x + line.b[0] * sx, rect.y + line.b[1] * sy);
   const occupied = [];
   doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-  for (const line of geometry.lines) {
-    const p = line.axis === 'X' ? (line.a[1] > line.b[1] ? line.a : line.b) : (line.a[0] < line.b[0] ? line.a : line.b);
+  for (const line of geometry.lines) for (const p of gridLabelAnchors(line)) {
     const label = gridLabel(line), w = doc.getTextWidth(label) + 1.4;
     const x = Math.max(rect.x + .5, Math.min(rect.x + rect.w - w - .5, rect.x + p[0] * sx + 1));
     const y = Math.max(rect.y + 3, Math.min(rect.y + rect.h - 1, rect.y + p[1] * sy + (p[1] > source.height / 2 ? -1 : 3)));
@@ -198,7 +197,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
         const at = p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height];
         for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
       }
-      if (source.grid.enabled) vectorGrid(doc, gridGeometry(THREE, source.id, source.camera, origin, source.width, source.height, source.grid.spacing), source, rect);
+      if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
       if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(6);

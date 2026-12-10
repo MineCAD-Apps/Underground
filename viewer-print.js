@@ -25,7 +25,7 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     if (!zone?.origin) { send({ type: 'drawing-changed', text: 'Espera a que termine de cargar la mina.' }); return; }
     const models = zone.models.filter(m => m.mesh), origin = zone.origin.clone().applyMatrix4(inverse);
     session = crypto.randomUUID(); lastStyles = '';
-    send({ type: 'begin', session, drawing: zone.name, drawingKey: zone.path, origin: origin.toArray(), count: models.length });
+    send({ type: 'begin', session, drawing: zone.name, drawingKey: zone.path, seccionesGeologicas: zone.seccionesGeologicas || null, origin: origin.toArray(), count: models.length });
     for (const model of models) {
       if (token !== generation || zone !== getZone()) return;
       const positions = centeredCadPositions(THREE, model.mesh, inverse), id = model.path;

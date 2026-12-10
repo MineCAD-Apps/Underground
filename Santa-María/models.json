@@ -23,6 +23,12 @@
     "Rampa General Ote a 1895.stl",
     "Rampa Pileta.stl"
   ],
+  "seccionesGeologicas": {
+    "start": [425927.4305, 2960195.8033],
+    "end": [426058.9476, 2959620.8648],
+    "positiveDirection": [1, 1],
+    "spacing": 10
+  },
   "geologia": [],
   "proyectos": [],
   "planMensual": "plan_mensual_2026-12.xlsx",

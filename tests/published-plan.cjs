@@ -38,6 +38,21 @@ function cubeStl() {
   await page.screenshot({path:path.join(root,'tests/published-santa-print.png')});
   await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
   const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]); await download.saveAs(path.join(root,'tests/published-santa-print.pdf'));
+  await frame.waitForSelector('#grid-plan-mode',{state:'visible'});
+  await frame.selectOption('#grid-plan-mode','sections');assert(await frame.locator('#grid-plan-xy-label').isHidden());assert(await frame.locator('#grid-section-label').isVisible());
+  assert.equal(await frame.inputValue('#grid-section-step'),'10');
+  await page.screenshot({path:path.join(root,'tests/geological-grid-10m.png')});
+  await frame.fill('#grid-section-step','50');await frame.locator('#grid-section-step').dispatchEvent('change');
+  await frame.selectOption('#grid-plan-mode','both');assert(await frame.locator('#grid-plan-xy-label').isVisible());
+  await frame.selectOption('#grid-plan-mode','sections');
+  await frame.fill('#azimuth','345');await frame.locator('#azimuth').dispatchEvent('change');
+  await page.screenshot({path:path.join(root,'tests/geological-grid-rotated.png')});
+  await frame.fill('#azimuth','90');await frame.locator('#azimuth').dispatchEvent('change');
+  await page.screenshot({path:path.join(root,'tests/geological-grid-50m.png')});
+  const [geology]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await geology.saveAs(path.join(root,'tests/geological-grid.pdf'));
+  await page.getByText('Unificacion',{exact:true}).click();await frame.waitForFunction(()=>document.getElementById('grid-plan-mode').hidden);
+  assert(await frame.locator('#grid-section-label').isHidden());
+  console.log('PASS: retícula geológica por mina, separaciones independientes, giro, ambos sistemas y PDF.');
   assert.deepEqual(errors,[]);
  } catch(e) { console.error('ESTADO',await page.locator('#production-tree').textContent());throw e; }
  finally {await browser.close();await new Promise(resolve=>server.close(resolve));}

@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {gridGeometry,gridForView,gridLabel,gridLabelAnchors} from '../print/coordinate-grid.js';
+const THREE=createRequire(import.meta.url)('../vendor/three.min.js');
+const definition=JSON.parse(readFileSync(new URL('../Santa-María/models.json',import.meta.url))).seccionesGeologicas;
+const dx=definition.end[0]-definition.start[0],dy=definition.end[1]-definition.start[1],len=Math.hypot(dx,dy),normal=[-dy/len,dx/len];
+assert(normal[0]>0&&normal[1]>0);
+assert.equal(gridLabel({axis:'S',value:0}),'0+000');assert.equal(gridLabel({axis:'S',value:10}),'0+010');assert.equal(gridLabel({axis:'S',value:-100}),'0-100');assert.equal(gridLabel({axis:'S',value:1234.5}),'1+234.5');
+const origin=new THREE.Vector3(...definition.start,1800),width=1000,height=700,inverse=new THREE.Matrix4().makeRotationX(Math.PI/2);
+for(const azimuth of [0,90,345]) {
+ const camera=new THREE.OrthographicCamera(-400,400,280,-280,.1,5000);camera.position.set(0,1000,0);const a=azimuth*Math.PI/180;camera.up.set(-Math.cos(a),0,-Math.sin(a));camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ const geometry=gridGeometry(THREE,'plan',camera,origin,width,height,10,definition);
+ assert(!geometry.dense);assert(geometry.lines.some(l=>l.value===0));assert(geometry.lines.some(l=>l.value===-100));assert(geometry.lines.some(l=>l.value===10));
+ for(const line of geometry.lines)for(const p of [line.a,line.b]) {
+  const wcs=new THREE.Vector3(p[0]/width*2-1,1-p[1]/height*2,0).unproject(camera).applyMatrix4(inverse).add(origin);
+  assert(Math.abs((wcs.x-definition.start[0])*normal[0]+(wcs.y-definition.start[1])*normal[1]-line.value)<1e-7);
+  assert(p[0]>=-1e-4&&p[0]<=width+1e-4&&p[1]>=-1e-4&&p[1]<=height+1e-4);
+  assert.equal(gridLabelAnchors(line).length,2);
+ }
+ const view={id:'plan',camera,width,height,grid:{spacing:100,sectionSpacing:10,sectionDefinition:definition,mode:'both'}};
+ const both=gridForView(THREE,view,origin);assert(both.lines.some(l=>l.axis==='X'));assert(both.lines.some(l=>l.axis==='Y'));assert(both.lines.some(l=>l.axis==='S'));
+ view.grid.mode='sections';assert(gridForView(THREE,view,origin).lines.every(l=>l.axis==='S'));
+ view.grid.mode='xy';assert(gridForView(THREE,view,origin).lines.every(l=>l.axis!=='S'));
+ view.id='profile';assert(gridForView(THREE,view,origin).lines.every(l=>l.axis==='Z'));
+ assert(gridGeometry(THREE,'plan',camera,origin,width,height,.001,definition).dense);
+ assert.throws(()=>gridGeometry(THREE,'plan',camera,origin,width,height,0,definition));
+}
+console.log('PASS: offsets perpendiculares NE positivos y SW negativos, línea cero exacta, azimuths 0/90/345, etiquetas en ambos bordes, modos XY/secciones/ambas y protección de densidad.');

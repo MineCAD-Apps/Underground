@@ -1,7 +1,7 @@
 import { createCadReceiver } from './cad-receiver.js';
 import { createSilhouetteRenderer } from './silhouette-renderer.js';
 import { alignViewToReference } from './align-views.js';
-import { gridGeometry, drawCoordinateGrid } from './coordinate-grid.js';
+import { gridForView, drawCoordinateGrid } from './coordinate-grid.js';
 import { createPlanTools } from './plan-tools.js';
 import { createMiningPlan } from './mining-plan.js';
 import { createTopography } from './topography-lines.js';
@@ -32,7 +32,7 @@ const planTools = createPlanTools({ THREE, views, getModels: () => models, getOr
 function drawGrid(view) {
   const ctx = view.gridCanvas.getContext('2d');
   if (!view.grid.enabled) ctx.clearRect(0, 0, view.width, view.height);
-  else drawCoordinateGrid(ctx, gridGeometry(THREE, view.id, view.camera, originCAD, view.width, view.height, view.grid.spacing), view.width, view.height, monochrome || background === 0xffffff, monochrome);
+  else drawCoordinateGrid(ctx, gridForView(THREE, view, originCAD), view.width, view.height, monochrome || background === 0xffffff, monochrome);
   topography.draw(view, ctx, monochrome || background === 0xffffff, monochrome); mining.draw(view, ctx, monochrome || background === 0xffffff, monochrome);
 }
 function orient(view) {
@@ -115,10 +115,11 @@ function status() {
 function clear() {
   for (const model of models) model.geometry.dispose();
   topography.clear();
+  setSectionGrid(null);
   models = []; receiving = false; errors = []; el('drawing').textContent = ''; invalidate();
 }
 const receive = createCadReceiver({
-  begin(message) { clear(); receiving = true; cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
+  begin(message) { clear(); setSectionGrid(message.seccionesGeologicas); receiving = true; cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
   model(meta, positions) {
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.applyMatrix4(cadToScene); geometry.computeBoundingBox();
@@ -162,6 +163,25 @@ el('azimuth').addEventListener('change', event => {
 });
 el('background').addEventListener('change', event => { background = event.target.value === 'light' ? 0xffffff : 0x0d1117; invalidate(); });
 el('monochrome').addEventListener('click', function() { monochrome = !monochrome; this.setAttribute('aria-pressed', String(monochrome)); invalidate(); });
+function setSectionGrid(definition) {
+  const view = views.find(v => v.id === 'plan');
+  view.grid.sectionDefinition = definition || null; view.grid.sectionSpacing = definition?.spacing || 10; view.grid.mode = 'xy';
+  el('grid-plan-mode').value = 'xy'; el('grid-plan-mode').hidden = !definition;
+  el('grid-section-step').value = String(view.grid.sectionSpacing);
+  el('grid-plan-toggle').textContent = definition ? 'Retícula' : 'Coordenadas X/Y';
+  el('grid-section-label').hidden = true; el('grid-plan-xy-label').hidden = false;
+}
+el('grid-plan-mode').addEventListener('change', event => {
+  const view = views.find(v => v.id === 'plan'); view.grid.mode = event.target.value;
+  el('grid-section-label').hidden = view.grid.mode === 'xy';
+  el('grid-plan-xy-label').hidden = view.grid.mode === 'sections';
+  view.dirty = true; requestDraw();
+});
+el('grid-section-step').addEventListener('change', event => {
+  const input = event.target, valid = input.value.trim() !== '' && Number.isFinite(input.valueAsNumber) && input.valueAsNumber >= .001;
+  input.setAttribute('aria-invalid', String(!valid)); if (!valid) return;
+  const view = views.find(v => v.id === 'plan'); view.grid.sectionSpacing = input.valueAsNumber; view.dirty = true; requestDraw();
+});
 for (const view of views) {
   el('grid-' + view.id + '-toggle').addEventListener('click', function() {
     view.grid.enabled = !view.grid.enabled; this.setAttribute('aria-pressed', String(view.grid.enabled)); view.dirty = true; requestDraw();

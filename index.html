@@ -966,6 +966,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           proyectosDiseno: typeof j.proyectosDiseno === 'string' ? j.proyectosDiseno : null,
           planMensual: (typeof j.planMensual === 'string' || Array.isArray(j.planMensual)) ? j.planMensual : null,
           planDiseno: typeof j.planDiseno === 'string' ? j.planDiseno : null,
+          seccionesGeologicas: j.seccionesGeologicas || null,
           superficie: typeof j.superficie === 'string' ? j.superficie : null,
           expanded: {},
           models: modelNames.map(({ name: mn, category }) => ({
