@@ -59,9 +59,24 @@ function cubeStl() {
   await annotation.locator('input[type=file]').setInputFiles({name:'perfil.png',mimeType:'image/png',buffer:Buffer.from(profile,'base64')});await annotation.locator('img').waitFor({state:'visible'});
   await frame.locator('#annotations-form button[type=submit]').click();await frame.click('#annotations');assert.equal(await annotation.locator('[data-field="geology"]').inputValue(),'Veta de prueba');await frame.click('#annotations-cancel');
   await frame.click('#data');await frame.fill('#data-company','Prueba MineCAD');await frame.fill('#data-mine','Santa María');await frame.selectOption('#paper','archd');await frame.locator('#plan-data-form button[type=submit]').click();
-  const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await download.saveAs(path.join(root,'tests/production-tree.pdf'));
+  let downloaded=0;page.on('download',()=>downloaded++);
+  await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
+  assert.equal(downloaded,0);assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'1 / 1');
+  assert(await frame.locator('#pdf-preview-canvas').evaluate(c=>c.width>200&&c.height>100&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v<150)));
+  await page.screenshot({path:path.join(root,'tests/pdf-preview-fit.png')});
+  await frame.selectOption('#pdf-preview-zoom','200');await frame.waitForFunction(()=>document.getElementById('pdf-preview-status').textContent.includes('200%'));
+  await frame.locator('#pdf-preview-body').evaluate(el=>{el.scrollLeft=el.scrollWidth;el.scrollTop=0;});await page.screenshot({path:path.join(root,'tests/pdf-preview-detail.png')});
+  const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]);await download.saveAs(path.join(root,'tests/production-tree.pdf'));await frame.click('#pdf-preview-back');
+  assert(await frame.locator('#pdf-preview').isHidden());
+  await frame.click('#export-pdf');await frame.locator('#pdf-preview').waitFor({state:'visible'});await frame.click('#pdf-preview-back');assert.equal(downloaded,1);
+
   await frame.click('#monochrome');await frame.click('#data');await frame.selectOption('#pdf-layout','mosaic');await frame.locator('#plan-data-form button[type=submit]').click();
-  const [mosaic]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await mosaic.saveAs(path.join(root,'tests/production-tree-mosaic.pdf'));
+  await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
+  assert.equal(downloaded,1);assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'1 / 4');
+  await frame.click('#pdf-preview-next');await frame.waitForFunction(()=>document.getElementById('pdf-preview-status').textContent.startsWith('Página 2 de 4'));
+  assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'2 / 4');
+  const [mosaic]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]);await mosaic.saveAs(path.join(root,'tests/production-tree-mosaic.pdf'));await frame.click('#pdf-preview-back');
+
   const overflow=await frame.evaluate(async()=>{
     const {createPlanPdf}=await import('./plan-pdf.js');const {workClassification}=await import('./work-annotations.js');
     const camera=new THREE.OrthographicCamera(-100,100,50,-50,.1,1000);camera.position.set(0,200,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.updateMatrixWorld();

@@ -1,5 +1,6 @@
 import { createPlanPdf, printColor } from './plan-pdf.js';
 import { createAnnotationsEditor, printAnnotations } from './work-annotations.js';
+import { createPdfPreview } from './pdf-preview.js';
 import { createLegendEditor } from './legend-editor.js';
 
 export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth, getMining = () => null, getVolumeScene = () => null, getTopography = () => [], getMonochrome = () => false, setStatus, invalidate }) {
@@ -11,7 +12,19 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
     const mosaic = el('pdf-layout').value === 'mosaic';
     el('paper').disabled = mosaic; el('pdf-mosaic-note').hidden = !mosaic;
   });
-  let drawing = '', busy = false;
+  let drawing = '', busy = false, exportGeneration = 0;
+  const preview = createPdfPreview({ save: savePdf, setStatus });
+  function savePdf(bytes, filename) {
+    const bridge = window.chrome?.webview;
+    if (bridge) {
+      let binary = ''; for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+      bridge.postMessage({ type: 'export-pdf', filename, base64: btoa(binary) });
+    } else {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), link = document.createElement('a');
+      link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    setStatus('PDF preparado para guardar.');
+  }
   const localDate = () => {
     const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   };
@@ -37,7 +50,8 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
     if (mining?.blocked) { setStatus(mining.blocked); return; }
     if (!getModels().some(m => m.visible) && !mining?.segments.length && !topography.some(l => l.visible)) { setStatus('No hay sólidos, topografía ni avances visibles para exportar.'); return; }
     if (!read().company || !read().mine) { dialog.showModal(); setStatus('Completa Empresa y Mina antes de exportar.'); return; }
-    busy = true; el('export-pdf').disabled = true; setStatus('Preparando PDF…');
+    const token = ++exportGeneration;
+    busy = true; el('export-pdf').disabled = true; setStatus('Preparando vista preliminar…');
     try {
       const monochrome = getMonochrome();
       const data = read(), models = getModels(), printModels = models.map(m => ({ ...m, color: printColor(m.color, monochrome) }));
@@ -58,17 +72,13 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
         }
       });
       const filename = (data.mine + (mining ? ' - Plan ' + mining.month : ' - Planos') + '.pdf').replace(/[<>:"/\\|?*]/g, '_');
-      const bridge = window.chrome?.webview;
-      if (bridge) {
-        const uri = doc.output('datauristring');
-        bridge.postMessage({ type: 'export-pdf', filename, base64: uri.slice(uri.indexOf(',') + 1) });
-        setStatus('Elige dónde guardar el PDF.');
-      } else doc.save(filename);
+      if (token !== exportGeneration) return;
+      await preview.show(doc, filename);
     } catch (error) { setStatus('No se pudo exportar: ' + error.message); }
     finally { busy = false; el('export-pdf').disabled = false; invalidate(); }
   });
   // The canvas background selector uses stable values, so capture restoration does not depend on closure state.
   function getBackground() { return getMonochrome() || el('background').value === 'light' ? 0xffffff : 0x0d1117; }
   load();
-  return { setDrawing(value) { drawing = value; load(); legendEditor.setDrawing(value); annotationsEditor.setDrawing(value); } };
+  return { setDrawing(value) { exportGeneration++; preview.close(); drawing = value; load(); legendEditor.setDrawing(value); annotationsEditor.setDrawing(value); } };
 }

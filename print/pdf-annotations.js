@@ -47,7 +47,9 @@ function drawProfile(doc,work,box,scale){
   doc.line(x+w+scale,top,x+w+scale,top+h);for(const yy of [top,top+h])doc.line(x+w+.4*scale,yy,x+w+1.6*scale,yy);
   doc.setFont('helvetica','normal');doc.setFontSize(3.5*scale);
   doc.text(Number(work.width).toFixed(2)+' m',x+w/2,top+h+2.7*scale,{align:'center'});
-  doc.text(Number(work.height).toFixed(2)+' m',x+w+2.3*scale,top+h/2,{angle:90,align:'center'});
+  const heightLabel=Number(work.height).toFixed(2)+' m';
+  // jsPDF applies centered alignment before rotation, which shifts the label into the profile.
+  doc.text(heightLabel,x+w+2.8*scale,top+h/2+doc.getTextWidth(heightLabel)/2,{angle:90});
 }
 export function drawAnnotationPanel(doc,works,panel){
   const layout=annotationPanelLayout(doc,works,panel),s=layout.scale;

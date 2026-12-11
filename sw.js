@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v47-cuadro-derecho';
+const CACHE = 'visor-mina-v48-vista-preliminar';
 
 const PRECACHE = [
   './',
@@ -37,6 +37,9 @@ const PRECACHE = [
   './print/work-annotations.js',
   './project-profile.js',
   './print/plan-tools.js',
+  './print/pdf-preview.js',
+  './print/vendor/pdfjs/pdf.mjs',
+  './print/vendor/pdfjs/pdf.worker.mjs',
   './print/silhouette-renderer.js',
   './print/topography-lines.js',
   './print/views.js',

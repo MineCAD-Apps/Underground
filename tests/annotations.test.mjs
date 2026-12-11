@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {workClassification,workAnnotations} from '../print/work-annotations.js';
-import {annotationPanel,annotationPanelLayout,groupAnnotationWorks} from '../print/pdf-annotations.js';
+import {annotationPanel,annotationPanelLayout,drawAnnotationPanel,groupAnnotationWorks} from '../print/pdf-annotations.js';
 import {scaleBarGeometry} from '../print/plan-pdf.js';
 import {normalizeDesignLines} from '../print/design-lines.js';
 import {buildMonthlyPlan} from '../print/mining-geometry.js';
@@ -32,3 +32,10 @@ for(const span of [100,1000,5000]) {
  assert(scale.width<=box.w-12);
 }
 console.log('PASS: clasificación y perfiles conservados, cuadro derecho sin invadir vistas, 30 fichas ajustadas a la misma hoja y escala real con 5/10/50/100 m.');
+
+let size=4;const dimensionTexts=[],circles=[];
+const dimensionDoc={setFont(){},setFontSize(n){size=n;},setTextColor(){},setDrawColor(){},setLineWidth(){},rect(){},line(){},splitTextToSize(t){return [String(t)];},getTextWidth(t){return String(t).length*size*.18;},circle(x,y,r){circles.push({x,y,r});},text(text,x,y,options={}){dimensionTexts.push({text,x,y,options,size});}};
+drawAnnotationPanel(dimensionDoc,[{...cards[0],type:'CP',width:1.8,height:1.8}],annotationPanel(900,600).panel);
+const vertical=dimensionTexts.find(t=>t.options.angle===90),circle=circles[0];
+assert(vertical);assert.equal(vertical.options.align,undefined);assert(vertical.x-vertical.size*25.4/72>circle.x+circle.r);assert(vertical.y>circle.y);
+console.log('PASS: cota vertical fuera del perfil, sin centrado previo a la rotación.');
