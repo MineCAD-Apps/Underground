@@ -68,9 +68,9 @@ function cubeStl() {
     const canvas=document.createElement('canvas');canvas.width=40;canvas.height=20;const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,40,20);
     const source=id=>({id,camera,width:1000,height:500,grid:{enabled:false}});
     const args={THREE,jsPDF:window.jspdf.jsPDF,data:{company:'Prueba',mine:'Fichas',date:'2026-12-10'},options:{paper:'letter',layout:'combined'},sources:{profile:source('profile'),plan:source('plan')},legend:[],origin:new THREE.Vector3(),azimuth:90,capture:async()=>canvas.toDataURL(),annotations:{enabled:true,works:Array.from({length:30},(_,i)=>({name:'Obra de ensayo '+i,width:3.5,height:3,type:'R',...workClassification('D'),notes:'Nota individual '+i}))}};
-    const doc=await createPlanPdf(args);let mosaicError='';try{await createPlanPdf({...args,options:{...args.options,layout:'mosaic'}});}catch(e){mosaicError=e.message;}
-    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],mosaicError};
-  });assert(overflow.pages>1);assert.match(overflow.mosaicError,/fichas no caben/);fs.writeFileSync(path.join(root,'tests/annotations-overflow.pdf'),Buffer.from(overflow.pdf,'base64'));
+    const doc=await createPlanPdf(args);const mosaic=await createPlanPdf({...args,options:{...args.options,layout:'mosaic'}});
+    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],mosaicPages:mosaic.getNumberOfPages()};
+  });assert.equal(overflow.pages,1);assert.equal(overflow.mosaicPages,4);fs.writeFileSync(path.join(root,'tests/annotations-compact.pdf'),Buffer.from(overflow.pdf,'base64'));
   await page.getByText('Unificacion',{exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#production-tree [data-period]'));
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent==='');
   await frame.click('#close-print');await page.getByText('Santa-María',{exact:true}).click();await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached'});

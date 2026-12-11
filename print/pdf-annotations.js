@@ -8,54 +8,59 @@ export function groupAnnotationWorks(works) {
   }
   return [...groups.values()].map(group=>({...group,name:group.names.join(' / ')}));
 }
-export function annotationColumns(interior, pageWidth) {
-  const w=Math.min(72,Math.max(30,pageWidth*.08)),gap=4;
-  return {center:{...interior,x:interior.x+w+gap,w:interior.w-2*(w+gap)},columns:[{x:interior.x,y:interior.y,w,h:interior.h},{x:interior.x+interior.w-w,y:interior.y,w,h:interior.h}]};
+export function annotationPanel(pageWidth,pageHeight) {
+  const w=Math.min(110,Math.max(42,(pageWidth-20)*.12)),gap=4;
+  return {mainWidth:pageWidth-20-w-gap,panel:{x:pageWidth-10-w,y:8,w,h:pageHeight-68}};
 }
-function textLines(doc,label,value,width){return value?doc.splitTextToSize(label+String(value),width):[];}
-export function annotationCard(doc,work,column,y,draw=true){
-  doc.setFont('helvetica','bold');doc.setFontSize(8);
-  const names=doc.splitTextToSize(work.name,column.w-5);
-  doc.setFont('helvetica','normal');doc.setFontSize(7);
-  const detail=[work.activity+' · '+work.material,'Ancho '+Number(work.width).toFixed(2)+' m · Alto '+Number(work.height).toFixed(2)+' m',...textLines(doc,'Geología: ',work.geology,column.w-5),...textLines(doc,'Estructura: ',work.structure,column.w-5),...textLines(doc,'Observaciones: ',work.notes,column.w-5)].flatMap(t=>doc.splitTextToSize(t,column.w-5));
-  const profileHeight=26,height=names.length*3.5+detail.length*3.1+profileHeight+12;
-  if(!draw)return height;
-  doc.setDrawColor(125);doc.setTextColor(25);doc.setLineWidth(.15);doc.rect(column.x,y,column.w,height);
-  doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(names,column.x+2.5,y+4,{lineHeightFactor:1.2});
-  let yy=y+names.length*3.5+6;
-  const profileWidth=column.w-10;
+function cardMetrics(doc,work,width,scale) {
+  const padding=1.4*scale,textX=22*scale,textWidth=width-textX-padding;
+  doc.setFont('helvetica','bold');doc.setFontSize(4.8*scale);
+  const names=doc.splitTextToSize(work.name,textWidth);
+  doc.setFont('helvetica','normal');doc.setFontSize(4*scale);
+  const details=[work.activity+' · '+work.material,'Ancho '+Number(work.width).toFixed(2)+' m · Alto '+Number(work.height).toFixed(2)+' m',work.geology&&'Geología: '+work.geology,work.structure&&'Estructura: '+work.structure,work.notes&&'Observaciones: '+work.notes].filter(Boolean).flatMap(t=>doc.splitTextToSize(String(t),textWidth));
+  return {work,names,details,padding,textX,height:Math.max(14*scale,names.length*1.9*scale+details.length*1.6*scale+scale)+padding*2};
+}
+export function annotationPanelLayout(doc,works,panel) {
+  const header=5,available=panel.h-header;
+  let scale=1,rows=[];
+  // Reflow and reduce the whole table together; annotations never create extra pages.
+  for(let attempt=0;attempt<100;attempt++){
+    rows=works.map(work=>cardMetrics(doc,work,panel.w,scale));
+    const height=rows.reduce((sum,row)=>sum+row.height,0);
+    if(height<=available)return {scale,rows,height:height+header,header};
+    scale*=Math.min(.95,available/height);
+  }
+  throw Error('No se pudo ajustar el cuadro de anotaciones a la hoja.');
+}
+function drawProfile(doc,work,box,scale){
   if(work.profileImage){
-    const aspect=work.profileAspect||1,w=Math.min(profileWidth,profileHeight*aspect),h=w/aspect;
-    doc.addImage(work.profileImage,'JPEG',column.x+(column.w-w)/2,yy,w,h,undefined,'FAST');
-  }else{
-    const points=projectProfile(work),minX=Math.min(...points.map(p=>p.u)),maxX=Math.max(...points.map(p=>p.u)),minY=Math.min(...points.map(p=>p.v)),maxY=Math.max(...points.map(p=>p.v));
-    const scale=Math.min((profileWidth-7)/(maxX-minX),(profileHeight-7)/(maxY-minY)),w=(maxX-minX)*scale,h=(maxY-minY)*scale,x=column.x+(column.w-w)/2-2,top=yy;
-    const at=p=>[x+(p.u-minX)*scale,top+(maxY-p.v)*scale];doc.setDrawColor(45);doc.setLineWidth(.3);
-    for(let i=0;i<points.length;i++)doc.line(...at(points[i]),...at(points[(i+1)%points.length]));
-    doc.setLineWidth(.12);doc.line(x,top+h+2,x+w,top+h+2);for(const xx of [x,x+w])doc.line(xx,top+h+1,xx,top+h+3);
-    doc.line(x+w+2,top,x+w+2,top+h);for(const ty of [top,top+h])doc.line(x+w+1,ty,x+w+3,ty);
-    doc.setFont('helvetica','normal');doc.setFontSize(6);doc.text(Number(work.width).toFixed(2)+' m',x+w/2,top+h+4.5,{align:'center'});doc.text(Number(work.height).toFixed(2)+' m',x+w+3.5,top+h/2,{angle:90,align:'center'});
+    const aspect=work.profileAspect||1,w=Math.min(box.w,box.h*aspect),h=w/aspect;
+    doc.addImage(work.profileImage,'JPEG',box.x+(box.w-w)/2,box.y,w,h,undefined,'FAST');return;
   }
-  yy+=profileHeight+2;doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text(detail,column.x+2.5,yy,{lineHeightFactor:1.25});
-  return height;
+  const points=projectProfile(work),minX=Math.min(...points.map(p=>p.u)),maxX=Math.max(...points.map(p=>p.u)),minY=Math.min(...points.map(p=>p.v)),maxY=Math.max(...points.map(p=>p.v));
+  const factor=Math.min((box.w-5*scale)/(maxX-minX),(box.h-4*scale)/(maxY-minY)),w=(maxX-minX)*factor,h=(maxY-minY)*factor,x=box.x+(box.w-w)/2-scale,top=box.y;
+  const at=p=>[x+(p.u-minX)*factor,top+(maxY-p.v)*factor];doc.setDrawColor(40);doc.setLineWidth(.17*scale);
+  if(work.type==='CP')doc.circle(x+w/2,top+h/2,w/2);
+  else for(let i=0;i<points.length;i++)doc.line(...at(points[i]),...at(points[(i+1)%points.length]));
+  doc.setLineWidth(.1*scale);doc.line(x,top+h+scale,x+w,top+h+scale);
+  for(const xx of [x,x+w])doc.line(xx,top+h+.4*scale,xx,top+h+1.6*scale);
+  doc.line(x+w+scale,top,x+w+scale,top+h);for(const yy of [top,top+h])doc.line(x+w+.4*scale,yy,x+w+1.6*scale,yy);
+  doc.setFont('helvetica','normal');doc.setFontSize(3.5*scale);
+  doc.text(Number(work.width).toFixed(2)+' m',x+w/2,top+h+2.7*scale,{align:'center'});
+  doc.text(Number(work.height).toFixed(2)+' m',x+w+2.3*scale,top+h/2,{angle:90,align:'center'});
 }
-export function drawAnnotationColumns(doc,works,columns,start=0){
-  let index=start;const used=columns.map(()=>0);
-  while(index<works.length){
-    const choices=columns.map((column,i)=>({column,i,height:annotationCard(doc,works[index],column,column.y,false)})).filter(c=>used[c.i]+c.height<=c.column.h).sort((a,b)=>used[a.i]-used[b.i]);
-    if(!choices.length)break;
-    const choice=choices[0];annotationCard(doc,works[index],choice.column,choice.column.y+used[choice.i]);used[choice.i]+=choice.height+3;index++;
+export function drawAnnotationPanel(doc,works,panel){
+  const layout=annotationPanelLayout(doc,works,panel),s=layout.scale;
+  doc.setTextColor(25);doc.setDrawColor(65);doc.setLineWidth(.15);doc.rect(panel.x,panel.y,panel.w,layout.height);
+  doc.setFont('helvetica','bold');doc.setFontSize(5.5);doc.text('SECCIONES Y DATOS DE OBRAS',panel.x+2,panel.y+3.3);
+  let y=panel.y+layout.header;doc.line(panel.x,y,panel.x+panel.w,y);
+  for(const row of layout.rows){
+    drawProfile(doc,row.work,{x:panel.x+row.padding,y:y+row.padding,w:18*s,h:14*s},s);
+    const x=panel.x+row.textX;
+    doc.setTextColor(25);doc.setFont('helvetica','bold');doc.setFontSize(4.8*s);doc.text(row.names,x,y+row.padding+1.5*s,{lineHeightFactor:1.12});
+    doc.setFont('helvetica','normal');doc.setFontSize(4*s);doc.text(row.details,x,y+row.padding+row.names.length*1.9*s+2*s,{lineHeightFactor:1.12});
+    doc.setDrawColor(100);doc.setLineWidth(.1);doc.line(panel.x+20*s,y,panel.x+20*s,y+row.height);
+    y+=row.height;doc.line(panel.x,y,panel.x+panel.w,y);
   }
-  return index;
-}
-export function annotationAppendix(doc,works,start,format,width,height){
-  let index=start;
-  while(index<works.length){
-    doc.addPage(format,'landscape');doc.setTextColor(25);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Fichas de obras planeadas',10,12);
-    const count=Math.max(1,Math.floor((width-20)/74)),w=(width-20-(count-1)*4)/count;
-    const columns=Array.from({length:count},(_,i)=>({x:10+i*(w+4),y:20,w,h:height-30}));
-    const next=drawAnnotationColumns(doc,works,columns,index);
-    if(next===index)throw Error('Una anotación es demasiado larga para la hoja. Reduce su texto o usa un papel mayor.');
-    index=next;
-  }
+  return layout;
 }

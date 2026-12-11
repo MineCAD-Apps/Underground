@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {workClassification,workAnnotations} from '../print/work-annotations.js';
-import {annotationColumns,groupAnnotationWorks} from '../print/pdf-annotations.js';
+import {annotationPanel,annotationPanelLayout,groupAnnotationWorks} from '../print/pdf-annotations.js';
+import {scaleBarGeometry} from '../print/plan-pdf.js';
 import {normalizeDesignLines} from '../print/design-lines.js';
 import {buildMonthlyPlan} from '../print/mining-geometry.js';
 assert.deepEqual(workClassification('D'),{activity:'Desarrollo',material:'Mineral'});
@@ -17,9 +18,17 @@ assert.equal(groupAnnotationWorks([...cards,{...cards[0],name:'Otra'}]).length,1
 assert.equal(groupAnnotationWorks([...cards,{...cards[0],name:'Otra',structure:'Distinta'}]).length,2);
 assert.equal(groupAnnotationWorks([...cards,{...cards[0],name:'Pozo',type:'CP'}]).length,2);
 for(const width of [279.4,431.8,900]) {
- const area={x:13,y:16,w:width-26,h:200},layout=annotationColumns(area,width);
- assert(layout.center.w>0);assert(layout.center.x>layout.columns[0].x+layout.columns[0].w);
- assert(layout.center.x+layout.center.w<layout.columns[1].x);
- assert.equal(layout.center.w+2*(layout.columns[0].w+4),area.w);
+ const height=width*.67,layout=annotationPanel(width,height);
+ assert(layout.mainWidth>0);assert.equal(10+layout.mainWidth+4,layout.panel.x);assert.equal(layout.panel.x+layout.panel.w,width-10);
+ let font=4;const doc={setFont(){},setFontSize(n){font=n;},splitTextToSize(text,w){const count=Math.max(1,Math.floor(w/(font*.2)));return String(text).match(new RegExp('.{1,'+count+'}','g'))||[''];}};
+ const works=Array.from({length:30},(_,i)=>({...cards[0],name:'Obra '+i,notes:'Observaciones '+i}));
+ const compact=annotationPanelLayout(doc,works,layout.panel);assert.equal(compact.rows.length,30);assert(compact.height<=layout.panel.h);assert(compact.scale<=1);
 }
-console.log('PASS: clasificación D/P/T y material acordado, datos de Xdata hasta las fichas, complementos opcionales, agrupación y espacio lateral separado de la mina.');
+for(const span of [100,1000,5000]) {
+ const source={camera:{left:-span/2,right:span/2}},rect={w:600},box={x:10,y:8,w:700,h:250};
+ const scale=scaleBarGeometry(source,rect,box);for(const value of [0,5,10])assert(scale.ticks.some(t=>t.value===value));
+ for(const tick of scale.ticks)assert(Math.abs(tick.offset/rect.w*span-tick.value)<1e-8);
+ if(span===5000)assert(scale.ticks.some(t=>t.value===100));
+ assert(scale.width<=box.w-12);
+}
+console.log('PASS: clasificación y perfiles conservados, cuadro derecho sin invadir vistas, 30 fichas ajustadas a la misma hoja y escala real con 5/10/50/100 m.');

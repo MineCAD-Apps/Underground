@@ -1,4 +1,4 @@
-import { annotationColumns, drawAnnotationColumns, annotationAppendix, groupAnnotationWorks } from './pdf-annotations.js';
+import { annotationPanel, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
@@ -157,21 +157,37 @@ function vectorGrid(doc, geometry, source, rect) {
     occupied.push(r); doc.setFillColor(255); doc.rect(r.x, r.y, r.w, r.h, 'F'); doc.setTextColor(45); doc.text(label, x + .5, y);
   }
 }
-function scaleBar(doc, source, rect, box) {
+export function scaleBarGeometry(source, rect, box) {
   const unitsPerMm = (source.camera.right - source.camera.left) / rect.w;
-  const desired = unitsPerMm * 35, power = 10 ** Math.floor(Math.log10(desired));
-  const units = ([5, 2, 1].find(v => v * power <= desired) || 1) * power, w = units / unitsPerMm;
-  const x = box.x + 4, y = box.y + box.h - 4;
-  doc.setDrawColor(30); doc.setTextColor(30); doc.setLineWidth(.25); doc.line(x, y, x + w, y);
-  for (const xx of [x, x + w / 2, x + w]) doc.line(xx, y - 1, xx, y + 1);
-  doc.setFontSize(6.5); doc.text('0', x, y - 1.5); doc.text(Number(units.toPrecision(6)) + ' m', x + w, y - 1.5, { align: 'right' });
+  const desired = unitsPerMm * 40, power = 10 ** Math.floor(Math.log10(desired));
+  let units = Math.max(10, ([5, 2, 1].find(v => v * power <= desired) || 1) * power);
+  while (units / unitsPerMm > box.w - 12) units /= 2;
+  const values = new Set([0, 5, 10, units]);
+  for (let decade = 10; decade <= units; decade *= 10) for (const n of [1, 2, 5]) if (n * decade <= units) values.add(n * decade);
+  return { x: box.x + 4, y: box.y + box.h - 4, width: units / unitsPerMm, units, ticks: [...values].filter(v => v <= units).sort((a,b) => a-b).map(value => ({ value, offset: value / unitsPerMm })) };
+}
+function scaleBar(doc, source, rect, box) {
+  const bar = scaleBarGeometry(source, rect, box), occupied = [];
+  doc.setDrawColor(30); doc.setTextColor(30); doc.setLineWidth(.2); doc.line(bar.x, bar.y, bar.x + bar.width, bar.y);
+  for (const tick of bar.ticks) doc.line(bar.x + tick.offset, bar.y - .8, bar.x + tick.offset, bar.y + .8);
+  doc.setFont('helvetica','normal'); doc.setFontSize(5);
+  // Place the fine 5/10 m labels first; stagger labels rather than lose these marks.
+  const priority = [...bar.ticks].sort((a,b) => Number(![0,5,10,bar.units].includes(a.value)) - Number(![0,5,10,bar.units].includes(b.value)));
+  for (const tick of priority) {
+    const label = String(Number(tick.value.toFixed(4))) + (tick.value === bar.units ? ' m' : ''), w = doc.getTextWidth(label);
+    const x = bar.x + tick.offset - (tick.value === 0 ? 0 : tick.value === bar.units ? w : w/2);
+    for (const offset of [-1.8, 2.7, -4.8, -7.8]) {
+      const y = bar.y + offset, r = { x, y: y-1.7, w, h: 1.9 };
+      if (occupied.some(a => r.x < a.x+a.w+.3 && r.x+r.w+.3 > a.x && r.y < a.y+a.h && r.y+r.h > a.y)) continue;
+      doc.text(label,x,y); occupied.push(r); break;
+    }
+  }
 }
 
 // Images are captured by the viewer; all labels, grid lines, legend and title block remain vector PDF elements.
 export async function createPlanPdf({ THREE, jsPDF, data, options, sources, legend, origin, azimuth, capture, mining = null, topography = [], annotations = null }) {
   legend = combineWorkLegend(legend, mining?.works);
   const cards = annotations?.enabled ? groupAnnotationWorks(annotations.works || []) : [];
-  let annotationStart = cards.length;
   const mosaic = options.layout === 'mosaic', margin = 10;
   const [width, height] = mosaic ? [(PAPER.letter[0] - margin * 2) * 2, (PAPER.letter[1] - margin * 2) * 2] : PAPER[options.paper] || PAPER.letter;
   const format = mosaic ? PAPER.letter : [width, height];
@@ -187,10 +203,9 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
   for (let page = 0; page < pages.length; page++) {
     if (page) doc.addPage(format, 'landscape');
     const list = pages[page], available = height - 68, boxH = (available - (list.length - 1) * 4) / list.length;
-    const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: width - 20, h: boxH }));
-    const fullInteriors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
-    const sidebars = cards.length ? fullInteriors.map(b => annotationColumns(b, width)) : [];
-    const interiors = cards.length ? sidebars.map(s => s.center) : fullInteriors;
+    const annotationsLayout = cards.length ? annotationPanel(width, height) : null;
+    const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: annotationsLayout?.mainWidth ?? width - 20, h: boxH }));
+    const interiors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
     const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));
     const scales = [];
     for (let i = 0; i < list.length; i++) {
@@ -220,11 +235,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       scaleBar(doc, source, rect, box);
       scales.push(Number(((source.camera.right - source.camera.left) * 1000 / rect.w).toFixed(1)));
     }
-    if (cards.length) {
-      const placed = drawAnnotationColumns(doc, cards, sidebars.flatMap(s => s.columns));
-      annotationStart = Math.min(annotationStart, placed);
-      if (mosaic && placed < cards.length) throw Error('Las fichas no caben en el mosaico de cuatro hojas. Desactiva algunas fichas en Anotaciones o usa una hoja mayor.');
-    }
+    if (cards.length) drawAnnotationPanel(doc, cards, annotationsLayout.panel);
     const title = (list.length === 2 ? 'Vista longitudinal y vista en planta' : name(list[0].id)) + (mining ? ' · ' + mining.title : '');
     const scaleText = scales.every(n => n === scales[0]) ? 'Escala 1:' + scales[0] : 'Long. 1:' + scales[0] + ' · Planta 1:' + scales[1];
     titleBlock(doc, data, title, legend, width, height, scaleText, azimuth);
@@ -251,6 +262,6 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       doc.text('Hoja ' + (tile + 1) + '/4 · ' + (row ? 'Inferior' : 'Superior') + ' ' + (col ? 'derecha' : 'izquierda') + ' · Imprimir al 100% y recortar por las marcas', margin, ph - 4);
       doc.compatAPI();
     }
-  } else { addLegendAppendix(doc, legend, data, format, width, height); annotationAppendix(doc, cards, annotationStart, format, width, height); }
+  } else addLegendAppendix(doc, legend, data, format, width, height);
   return doc;
 }

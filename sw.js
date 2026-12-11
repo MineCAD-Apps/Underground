@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v46-fichas-laterales';
+const CACHE = 'visor-mina-v47-cuadro-derecho';
 
 const PRECACHE = [
   './',
