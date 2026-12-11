@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v45-fechas-legibles';
+const CACHE = 'visor-mina-v46-fichas-laterales';
 
 const PRECACHE = [
   './',
@@ -33,6 +33,9 @@ const PRECACHE = [
   './print/mining-geometry.js',
   './print/mining-plan.js',
   './print/plan-pdf.js',
+  './print/pdf-annotations.js',
+  './print/work-annotations.js',
+  './project-profile.js',
   './print/plan-tools.js',
   './print/silhouette-renderer.js',
   './print/topography-lines.js',

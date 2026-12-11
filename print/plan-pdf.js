@@ -1,3 +1,4 @@
+import { annotationColumns, drawAnnotationColumns, annotationAppendix, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
 import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
@@ -167,8 +168,10 @@ function scaleBar(doc, source, rect, box) {
 }
 
 // Images are captured by the viewer; all labels, grid lines, legend and title block remain vector PDF elements.
-export async function createPlanPdf({ THREE, jsPDF, data, options, sources, legend, origin, azimuth, capture, mining = null, topography = [] }) {
+export async function createPlanPdf({ THREE, jsPDF, data, options, sources, legend, origin, azimuth, capture, mining = null, topography = [], annotations = null }) {
   legend = combineWorkLegend(legend, mining?.works);
+  const cards = annotations?.enabled ? groupAnnotationWorks(annotations.works || []) : [];
+  let annotationStart = cards.length;
   const mosaic = options.layout === 'mosaic', margin = 10;
   const [width, height] = mosaic ? [(PAPER.letter[0] - margin * 2) * 2, (PAPER.letter[1] - margin * 2) * 2] : PAPER[options.paper] || PAPER.letter;
   const format = mosaic ? PAPER.letter : [width, height];
@@ -185,7 +188,9 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
     if (page) doc.addPage(format, 'landscape');
     const list = pages[page], available = height - 68, boxH = (available - (list.length - 1) * 4) / list.length;
     const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: width - 20, h: boxH }));
-    const interiors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
+    const fullInteriors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
+    const sidebars = cards.length ? fullInteriors.map(b => annotationColumns(b, width)) : [];
+    const interiors = cards.length ? sidebars.map(s => s.center) : fullInteriors;
     const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));
     const scales = [];
     for (let i = 0; i < list.length; i++) {
@@ -215,6 +220,11 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       scaleBar(doc, source, rect, box);
       scales.push(Number(((source.camera.right - source.camera.left) * 1000 / rect.w).toFixed(1)));
     }
+    if (cards.length) {
+      const placed = drawAnnotationColumns(doc, cards, sidebars.flatMap(s => s.columns));
+      annotationStart = Math.min(annotationStart, placed);
+      if (mosaic && placed < cards.length) throw Error('Las fichas no caben en el mosaico de cuatro hojas. Desactiva algunas fichas en Anotaciones o usa una hoja mayor.');
+    }
     const title = (list.length === 2 ? 'Vista longitudinal y vista en planta' : name(list[0].id)) + (mining ? ' · ' + mining.title : '');
     const scaleText = scales.every(n => n === scales[0]) ? 'Escala 1:' + scales[0] : 'Long. 1:' + scales[0] + ' · Planta 1:' + scales[1];
     titleBlock(doc, data, title, legend, width, height, scaleText, azimuth);
@@ -241,6 +251,6 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       doc.text('Hoja ' + (tile + 1) + '/4 · ' + (row ? 'Inferior' : 'Superior') + ' ' + (col ? 'derecha' : 'izquierda') + ' · Imprimir al 100% y recortar por las marcas', margin, ph - 4);
       doc.compatAPI();
     }
-  } else addLegendAppendix(doc, legend, data, format, width, height);
+  } else { addLegendAppendix(doc, legend, data, format, width, height); annotationAppendix(doc, cards, annotationStart, format, width, height); }
   return doc;
 }

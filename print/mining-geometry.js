@@ -77,7 +77,7 @@ export function buildMonthlyPlan(days, lines, month, periods = []) {
     if (Math.min(total, available) > 1e-6) {
       const midpoint = Math.min(total, available) / 2;
       const piece = sliceLine(line.points, 0, midpoint).at(-1);
-      works.push({ number: numbers.get(key), name: group.name, point: piece[1], height: line.height });
+      works.push({ number: numbers.get(key), name: group.name, point: piece[1], width: line.width, height: line.height, type: line.type, category: line.category, geology: line.geology, structure: line.structure, notes: line.notes });
     }
     for (const item of legend) {
       const metres = group.weeks.get(item.week) || 0;

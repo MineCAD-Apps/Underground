@@ -1,10 +1,12 @@
 import { createPlanPdf, printColor } from './plan-pdf.js';
+import { createAnnotationsEditor, printAnnotations } from './work-annotations.js';
 import { createLegendEditor } from './legend-editor.js';
 
 export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth, getMining = () => null, getVolumeScene = () => null, getTopography = () => [], getMonochrome = () => false, setStatus, invalidate }) {
   const el = id => document.getElementById(id), dialog = el('plan-data');
   const fields = ['company', 'mine', 'drawn', 'reviewed', 'authorized', 'date'];
   const legendEditor = createLegendEditor();
+  const annotationsEditor = createAnnotationsEditor(getMining);
   el('pdf-layout').addEventListener('change', () => {
     const mosaic = el('pdf-layout').value === 'mosaic';
     el('paper').disabled = mosaic; el('pdf-mosaic-note').hidden = !mosaic;
@@ -43,7 +45,7 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
       const sources = Object.fromEntries(views.map(v => [v.id, { ...v, camera: v.camera.clone(), grid: { ...v.grid } }]));
       const doc = await createPlanPdf({ THREE, jsPDF: window.jspdf.jsPDF, data,
         options: { paper: el('paper').value, layout: el('pdf-layout').value, monochrome },
-        sources, legend, mining, topography, origin: getOrigin().clone(), azimuth: getAzimuth(),
+        sources, legend, mining, topography, annotations: await printAnnotations(annotationsEditor.snapshot(), monochrome), origin: getOrigin().clone(), azimuth: getAzimuth(),
         capture: async (source, rect) => {
           const scale = Math.min(rect.w * 200 / 25.4 / source.width, 2600 / source.width, 2600 / source.height);
           const w = Math.max(1, Math.round(source.width * scale)), h = Math.max(1, Math.round(source.height * scale));
@@ -68,5 +70,5 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
   // The canvas background selector uses stable values, so capture restoration does not depend on closure state.
   function getBackground() { return getMonochrome() || el('background').value === 'light' ? 0xffffff : 0x0d1117; }
   load();
-  return { setDrawing(value) { drawing = value; load(); legendEditor.setDrawing(value); } };
+  return { setDrawing(value) { drawing = value; load(); legendEditor.setDrawing(value); annotationsEditor.setDrawing(value); } };
 }

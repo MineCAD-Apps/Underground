@@ -52,10 +52,25 @@ function cubeStl() {
   assert.equal(await frame.locator('#mining,#mining-load,#load-design,input[type=file]').count(),0);
   await check('2027-12','enabled').check();await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent.includes('2027-12'));
   await check('2027-12','enabled').uncheck();await frame.waitForFunction(()=>!document.getElementById('mining-badge').textContent.includes('2027'));
+  await frame.click('#annotations');
+  const annotation=frame.locator('#annotations-rows fieldset').first();assert(await annotation.locator('p').textContent().then(t=>t.includes('Ancho')&&t.includes('Alto')));
+  await annotation.locator('[data-field="geology"]').fill('Veta de prueba');await annotation.locator('[data-field="structure"]').fill('Falla de prueba');
+  const profile=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=100;canvas.height=80;const c=canvas.getContext('2d');c.fillStyle='#ffffff';c.fillRect(0,0,100,80);c.strokeStyle='#ff0000';c.lineWidth=5;c.strokeRect(10,10,80,60);c.fillStyle='#3366ff';c.fillRect(50,10,10,60);return canvas.toDataURL('image/png').split(',')[1];});
+  await annotation.locator('input[type=file]').setInputFiles({name:'perfil.png',mimeType:'image/png',buffer:Buffer.from(profile,'base64')});await annotation.locator('img').waitFor({state:'visible'});
+  await frame.locator('#annotations-form button[type=submit]').click();await frame.click('#annotations');assert.equal(await annotation.locator('[data-field="geology"]').inputValue(),'Veta de prueba');await frame.click('#annotations-cancel');
   await frame.click('#data');await frame.fill('#data-company','Prueba MineCAD');await frame.fill('#data-mine','Santa María');await frame.selectOption('#paper','archd');await frame.locator('#plan-data-form button[type=submit]').click();
   const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await download.saveAs(path.join(root,'tests/production-tree.pdf'));
   await frame.click('#monochrome');await frame.click('#data');await frame.selectOption('#pdf-layout','mosaic');await frame.locator('#plan-data-form button[type=submit]').click();
   const [mosaic]=await Promise.all([page.waitForEvent('download'),frame.click('#export-pdf')]);await mosaic.saveAs(path.join(root,'tests/production-tree-mosaic.pdf'));
+  const overflow=await frame.evaluate(async()=>{
+    const {createPlanPdf}=await import('./plan-pdf.js');const {workClassification}=await import('./work-annotations.js');
+    const camera=new THREE.OrthographicCamera(-100,100,50,-50,.1,1000);camera.position.set(0,200,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+    const canvas=document.createElement('canvas');canvas.width=40;canvas.height=20;const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,40,20);
+    const source=id=>({id,camera,width:1000,height:500,grid:{enabled:false}});
+    const args={THREE,jsPDF:window.jspdf.jsPDF,data:{company:'Prueba',mine:'Fichas',date:'2026-12-10'},options:{paper:'letter',layout:'combined'},sources:{profile:source('profile'),plan:source('plan')},legend:[],origin:new THREE.Vector3(),azimuth:90,capture:async()=>canvas.toDataURL(),annotations:{enabled:true,works:Array.from({length:30},(_,i)=>({name:'Obra de ensayo '+i,width:3.5,height:3,type:'R',...workClassification('D'),notes:'Nota individual '+i}))}};
+    const doc=await createPlanPdf(args);let mosaicError='';try{await createPlanPdf({...args,options:{...args.options,layout:'mosaic'}});}catch(e){mosaicError=e.message;}
+    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],mosaicError};
+  });assert(overflow.pages>1);assert.match(overflow.mosaicError,/fichas no caben/);fs.writeFileSync(path.join(root,'tests/annotations-overflow.pdf'),Buffer.from(overflow.pdf,'base64'));
   await page.getByText('Unificacion',{exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#production-tree [data-period]'));
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent==='');
   await frame.click('#close-print');await page.getByText('Santa-María',{exact:true}).click();await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached'});
