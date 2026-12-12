@@ -1,7 +1,8 @@
+import { weeklyGrayPalette } from './weekly-grayscale.js';
 import { annotationPanel, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
-import { projectMiningPlan, hatchLines, hatchPatternLines } from './mining-geometry.js';
+import { projectMiningPlan } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
 import { combineWorkLegend, layoutWorkMarkers, dateLabelObstacles } from './work-markers.js';
 
@@ -10,7 +11,7 @@ export function printColor(color, monochrome = false) { return monochrome || col
 export function applyMonochromePalette(doc) {
   const draw = doc.setDrawColor.bind(doc), text = doc.setTextColor.bind(doc), fill = doc.setFillColor.bind(doc);
   doc.setDrawColor = () => draw(0); doc.setTextColor = () => text(0);
-  doc.setFillColor = (...args) => fill(args.every(value => value === 255) ? 255 : 0);
+  doc.setFillColor = (...args) => fill(args.length === 1 && typeof args[0] === 'number' ? args[0] : args.length === 3 && args.every(value => value === args[0]) ? args[0] : 0);
 }
 const rgb = color => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const name = id => id === 'plan' ? 'Vista en planta' : 'Vista longitudinal';
@@ -114,18 +115,19 @@ function legendSample(doc, item, x, y, width) {
   }
   doc.setDrawColor(...rgb(printColor(item.color))); doc.setLineWidth(item.hatch ? .18 : .4);
   if (!item.hatch) { doc.line(x, y, x + width, y); return; }
-  if (!item.monochrome) { doc.setFillColor(...rgb(item.color)); doc.rect(x, y - 1, width, 2, 'F'); return; }
-  doc.rect(x, y - 1, width, 2);
-  const polygons = [[[x, y - 1], [x + width, y - 1], [x + width, y + 1], [x, y + 1]]];
-  for (const [a, b] of item.monochrome ? hatchPatternLines(polygons, 1, item.pattern) : hatchLines(polygons, 1)) doc.line(...a, ...b);
+  if (item.monochrome) doc.setFillColor(item.grayShade ?? 0); else doc.setFillColor(...rgb(item.color));
+  doc.rect(x, y - 1, width, 2, 'F');
 }
-function miningHatch(doc, THREE, mining, source, origin, rect, monochrome) {
+function miningGrayscale(doc, THREE, mining, source, origin, rect) {
   if (!mining?.segments.length) return;
-  const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation);
+  const shades = weeklyGrayPalette(mining.legend);
+  const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation).sort((a,b) => a.week.localeCompare(b.week));
   for (const group of projected) {
-    const polygons = group.polygons.map(poly => poly.map(p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height]));
-    doc.setDrawColor(...rgb(printColor(group.color))); doc.setLineWidth(.2);
-    for (const [a, b] of monochrome ? hatchPatternLines(polygons, 1.5, group.pattern) : hatchLines(polygons, 1.5)) doc.line(...a, ...b);
+    doc.setFillColor(shades.get(group.week) ?? 145);
+    for (const polygon of group.polygons) {
+      const points = polygon.map(p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height]);
+      doc.lines(points.slice(1).map((p,i) => [p[0]-points[i][0], p[1]-points[i][1]]), points[0][0], points[0][1], [1,1], 'F', true);
+    }
   }
 }
 function workMarkers(doc, THREE, mining, source, origin, rect) {
@@ -192,7 +194,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
   const [width, height] = mosaic ? [(PAPER.letter[0] - margin * 2) * 2, (PAPER.letter[1] - margin * 2) * 2] : PAPER[options.paper] || PAPER.letter;
   const format = mosaic ? PAPER.letter : [width, height];
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format, compress: true });
-  if (options.monochrome) { applyMonochromePalette(doc); legend = legend.map(item => ({ ...item, color: 0, monochrome: true })); }
+  if (options.monochrome) { const shades = weeklyGrayPalette(mining?.legend || legend); applyMonochromePalette(doc); legend = legend.map(item => ({ ...item, color: 0, monochrome: true, grayShade: shades.get(item.week) })); }
   doc.setProperties({ title: data.mine + ' · Planta y longitudinal', author: data.drawn, creator: 'MineCAD' });
   if (mosaic) {
     if (legendLayout(doc, legend, width).overflow) throw Error('La leyenda no cabe en el mosaico de cuatro hojas. Reduce las entradas manuales o usa una hoja mayor.');
@@ -218,7 +220,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
         for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
       }
       if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
-      if (options.monochrome) miningHatch(doc, THREE, mining, source, origin, rect, true);
+      if (options.monochrome) miningGrayscale(doc, THREE, mining, source, origin, rect);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
         for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {

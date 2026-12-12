@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/annotations.test.mjs && node tests/geological-grid.test.mjs && node tests/work-labels.test.mjs && node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/saved-scenario.test.mjs && node tests/project-profile.test.mjs && node tests/project-sweep.test.mjs",
+    "test": "node tests/weekly-grayscale.test.mjs && node tests/annotations.test.mjs && node tests/geological-grid.test.mjs && node tests/work-labels.test.mjs && node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/saved-scenario.test.mjs && node tests/project-profile.test.mjs && node tests/project-sweep.test.mjs",
     "test:browser": "node tests/browser-smoke.cjs"
   },
   "devDependencies": {

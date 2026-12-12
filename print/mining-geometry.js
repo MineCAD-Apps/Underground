@@ -1,3 +1,4 @@
+import { weeklyGrayPalette, grayHex } from './weekly-grayscale.js';
 export const WEEK_COLORS = [0x15b8e8, 0xef9b24, 0xa967dd, 0x32b879, 0xed5977, 0xb9aa38];
 export const workKey = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
 const addDays = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
@@ -124,7 +125,7 @@ export function projectMiningPlan(THREE, segments, camera, origin, width, height
     }
     const polygon = clipPolygon(convexHull(corners), width, height);
     if (polygon.length < 3) continue;
-    if (!groups.has(segment.week)) groups.set(segment.week, { color: segment.color, pattern: segment.pattern || 0, polygons: [] });
+    if (!groups.has(segment.week)) groups.set(segment.week, { week: segment.week, color: segment.color, pattern: segment.pattern || 0, polygons: [] });
     groups.get(segment.week).polygons.push(polygon);
   }
   return [...groups.values()];
@@ -159,14 +160,15 @@ export function hatchPatternLines(polygons, spacing, pattern = 0) {
     return hatchLines(rotated, spacing).map(line => line.map(([x, y]) => [x * c + y * s, -x * s + y * c]));
   });
 }
-export function drawMiningPlan(ctx, projected, monochrome = false) {
+export function drawMiningPlan(ctx, projected, monochrome = false, shades = weeklyGrayPalette(projected)) {
   ctx.save();
-  for (const group of projected) {
-    ctx.fillStyle = ctx.strokeStyle = monochrome ? '#000000' : '#' + group.color.toString(16).padStart(6, '0');
+  for (const group of [...projected].sort((a,b) => String(a.week).localeCompare(String(b.week)))) {
+    ctx.fillStyle = ctx.strokeStyle = monochrome ? grayHex(shades.get(group.week) ?? 145) : '#' + group.color.toString(16).padStart(6, '0');
     ctx.beginPath();
     for (const polygon of group.polygons) { ctx.moveTo(...polygon[0]); polygon.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath(); }
-    if (!monochrome) { ctx.globalAlpha = .16; ctx.fill(); } ctx.globalAlpha = 1; ctx.lineWidth = 1;
-    const lines = monochrome ? hatchPatternLines(group.polygons, 7, group.pattern) : hatchLines(group.polygons);
+    if (monochrome) { ctx.globalAlpha = 1; ctx.fill(); continue; }
+    ctx.globalAlpha = .16; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
+    const lines = hatchLines(group.polygons);
     ctx.beginPath(); for (const [a, b] of lines) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.stroke();
   }
   ctx.restore();

@@ -1,3 +1,4 @@
+import { weeklyGrayPalette } from './weekly-grayscale.js';
 import { projectMiningPlan, drawMiningPlan } from './mining-geometry.js';
 import { layoutWorkMarkers, drawWorkMarkers, dateLabelObstacles } from './work-markers.js';
 import { createWeeklyVolumes, weeklyAnchors, drawWeeklyDates, WEEK_DATE_STYLE } from './weekly-volumes.js';
@@ -20,7 +21,7 @@ export function createMiningPlan({ THREE, getOrigin, invalidate }) {
     draw(view, ctx, light = false, monochrome = false) {
       if (!current) return;
       const projected = projectMiningPlan(THREE, current.segments, view.camera, getOrigin(), view.width, view.height);
-      if (monochrome) drawMiningPlan(ctx, projected, true);
+      if (monochrome) drawMiningPlan(ctx, projected, true, weeklyGrayPalette(current.legend));
       for (const record of records) if (record.enabled && record.labels) drawWeeklyDates(ctx, weeklyAnchors(THREE, record.plan, getOrigin()), view.camera, view.width, view.height, light, monochrome);
       ctx.save(); ctx.font = WEEK_DATE_STYLE.pixels + 'px Arial';
       const dateObstacles = dateLabelObstacles(records.filter(r => r.enabled && r.labels).flatMap(r => weeklyAnchors(THREE, r.plan, getOrigin())), view.camera, view.width, view.height, text => ctx.measureText(text).width, WEEK_DATE_STYLE.pixels, WEEK_DATE_STYLE.offset);

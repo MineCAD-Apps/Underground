@@ -39,6 +39,9 @@ function cubeStl() {
   await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
   const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]); await download.saveAs(path.join(root,'tests/published-santa-print.pdf'));await frame.click('#pdf-preview-back');
+  await frame.click('#monochrome');await page.screenshot({path:path.join(root,'tests/published-santa-grayscale.png')});
+  await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
+  const [gray]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]);await gray.saveAs(path.join(root,'tests/published-santa-gray.pdf'));await frame.click('#pdf-preview-back');await frame.click('#monochrome');
   await frame.waitForSelector('#grid-plan-mode',{state:'visible'});
   await frame.selectOption('#grid-plan-mode','sections');assert(await frame.locator('#grid-plan-xy-label').isHidden());assert(await frame.locator('#grid-section-label').isVisible());
   assert.equal(await frame.inputValue('#grid-section-step'),'10');

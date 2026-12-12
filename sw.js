@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v48-vista-preliminar';
+const CACHE = 'visor-mina-v49-zoom-grises';
 
 const PRECACHE = [
   './',
@@ -24,6 +24,7 @@ const PRECACHE = [
   './project-profile.js?v=33',
   './print/production-data.js',
   './print/weekly-volumes.js',
+  './print/weekly-grayscale.js',
   './print/align-views.js',
   './print/browser-bridge.js',
   './print/cad-receiver.js',

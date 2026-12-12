@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {weeklyGrayPalette,grayHex} from '../print/weekly-grayscale.js';
+import {drawMiningPlan} from '../print/mining-geometry.js';
+import {applyMonochromePalette} from '../print/plan-pdf.js';
+import {previewZoomPercent} from '../print/pdf-preview.js';
+const items=['2026-12-23','2026-12-02','2026-12-16','2026-12-09'].map(week=>({week}));
+const shades=weeklyGrayPalette(items),values=[...shades.values()];assert.equal(shades.size,4);assert(values.every((v,i)=>v>0&&v<255&&(i===0||v<values[i-1])));
+assert.equal(weeklyGrayPalette([...items,...items]).size,4);assert.equal(weeklyGrayPalette([{week:'2026-12-02'}]).size,1);
+const fills=[];let strokes=0;const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){fills.push({color:this.fillStyle,alpha:this.globalAlpha});},stroke(){strokes++;}};
+drawMiningPlan(ctx,items.map((item,i)=>({...item,color:0xff0000,polygons:[[[0,0],[10,0],[10,10],[0,10]]]})),true,shades);
+assert.equal(fills.length,4);assert.equal(strokes,0);assert.deepEqual(fills.map(v=>v.color),values.map(grayHex));assert(fills.every(v=>v.alpha===1));
+let fill;const doc={setDrawColor(){},setTextColor(){},setFillColor(...args){fill=args[0];}};applyMonochromePalette(doc);doc.setFillColor(170);assert.equal(fill,170);doc.setFillColor(220,220,220);assert.equal(fill,220);doc.setFillColor(255,0,0);assert.equal(fill,0);
+assert(previewZoomPercent(100,-120)>100);assert(previewZoomPercent(100,120)<100);assert.equal(previewZoomPercent(500,-600),500);assert.equal(previewZoomPercent(5,600),5);assert.equal(previewZoomPercent(100,10,1),previewZoomPercent(100,160,0));
+console.log('PASS: semanas cronológicas con grises distintos sin azhurado, paleta PDF preservada y zoom de rueda con límites y modos de delta.');

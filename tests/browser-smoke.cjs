@@ -66,6 +66,12 @@ function cubeStl() {
   await page.screenshot({path:path.join(root,'tests/pdf-preview-fit.png')});
   await frame.selectOption('#pdf-preview-zoom','200');await frame.waitForFunction(()=>document.getElementById('pdf-preview-status').textContent.includes('200%'));
   await frame.locator('#pdf-preview-body').evaluate(el=>{el.scrollLeft=el.scrollWidth;el.scrollTop=0;});await page.screenshot({path:path.join(root,'tests/pdf-preview-detail.png')});
+  const wheelBefore=await frame.locator('#pdf-preview-canvas').evaluate(canvas=>{const body=document.getElementById('pdf-preview-body'),r=body.getBoundingClientRect(),c=canvas.getBoundingClientRect(),x=r.left+body.clientWidth/2,y=r.top+body.clientHeight/2;return {x,y,u:(x-c.left)/c.width,v:(y-c.top)/c.height,zoom:Number(document.getElementById('pdf-preview-zoom').value)};});
+  await frame.locator('#pdf-preview-body').dispatchEvent('wheel',{deltaY:-120,deltaMode:0,clientX:wheelBefore.x,clientY:wheelBefore.y,bubbles:true,cancelable:true});
+  await frame.waitForFunction(z=>Number(document.getElementById('pdf-preview-zoom').value)>z,wheelBefore.zoom);
+  await frame.waitForFunction(()=>!document.getElementById('pdf-preview-status').textContent.startsWith('Preparando'));
+  const wheelAfter=await frame.locator('#pdf-preview-canvas').evaluate(c=>{const body=document.getElementById('pdf-preview-body'),r=body.getBoundingClientRect(),p=c.getBoundingClientRect(),x=r.left+body.clientWidth/2,y=r.top+body.clientHeight/2;return {u:(x-p.left)/p.width,v:(y-p.top)/p.height};});assert(Math.abs(wheelAfter.u-wheelBefore.u)<.003);assert(Math.abs(wheelAfter.v-wheelBefore.v)<.003);
+  const canvasBox=await frame.locator('#pdf-preview-body').boundingBox(),oldPan=await frame.locator('#pdf-preview-body').evaluate(b=>b.scrollLeft);await page.mouse.move(canvasBox.x+100,canvasBox.y+100);await page.mouse.down();await page.mouse.move(canvasBox.x+160,canvasBox.y+100);await page.mouse.up();assert(await frame.locator('#pdf-preview-body').evaluate(b=>b.scrollLeft)<oldPan);
   const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]);await download.saveAs(path.join(root,'tests/production-tree.pdf'));await frame.click('#pdf-preview-back');
   assert(await frame.locator('#pdf-preview').isHidden());
   await frame.click('#export-pdf');await frame.locator('#pdf-preview').waitFor({state:'visible'});await frame.click('#pdf-preview-back');assert.equal(downloaded,1);
@@ -84,8 +90,12 @@ function cubeStl() {
     const source=id=>({id,camera,width:1000,height:500,grid:{enabled:false}});
     const args={THREE,jsPDF:window.jspdf.jsPDF,data:{company:'Prueba',mine:'Fichas',date:'2026-12-10'},options:{paper:'letter',layout:'combined'},sources:{profile:source('profile'),plan:source('plan')},legend:[],origin:new THREE.Vector3(),azimuth:90,capture:async()=>canvas.toDataURL(),annotations:{enabled:true,works:Array.from({length:30},(_,i)=>({name:'Obra de ensayo '+i,width:3.5,height:3,type:'R',...workClassification('D'),notes:'Nota individual '+i}))}};
     const doc=await createPlanPdf(args);const mosaic=await createPlanPdf({...args,options:{...args.options,layout:'mosaic'}});
-    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],mosaicPages:mosaic.getNumberOfPages()};
+    const legend=['2026-12-02','2026-12-09','2026-12-16','2026-12-23'].map((week,i)=>({week,text:'Semana '+(i+1),hatch:true,color:0xff0000}));
+    const mining={title:'Prueba de grises',month:'2026-12',works:[],legend,segments:legend.map((item,i)=>({a:[-80+i*40,0,0],b:[-40+i*40,0,0],width:15,height:3,color:item.color,week:item.week}))};
+    const gray=await createPlanPdf({...args,annotations:null,legend,mining,options:{...args.options,monochrome:true}});
+    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],gray:gray.output('datauristring').split(',')[1],mosaicPages:mosaic.getNumberOfPages()};
   });assert.equal(overflow.pages,1);assert.equal(overflow.mosaicPages,4);fs.writeFileSync(path.join(root,'tests/annotations-compact.pdf'),Buffer.from(overflow.pdf,'base64'));
+  fs.writeFileSync(path.join(root,'tests/weekly-grayscale.pdf'),Buffer.from(overflow.gray,'base64'));
   await page.getByText('Unificacion',{exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#production-tree [data-period]'));
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent==='');
   await frame.click('#close-print');await page.getByText('Santa-María',{exact:true}).click();await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached'});
