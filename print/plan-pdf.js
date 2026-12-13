@@ -1,7 +1,7 @@
 import { weeklyGrayPalette } from './weekly-grayscale.js';
 import { annotationPanel, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
-import { gridForView, gridLabel, gridLabelAnchors } from './coordinate-grid.js';
+import { gridForView, layoutGridLabels } from './coordinate-grid.js';
 import { projectMiningPlan } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
 import { combineWorkLegend, layoutWorkMarkers, dateLabelObstacles } from './work-markers.js';
@@ -148,15 +148,16 @@ function vectorGrid(doc, geometry, source, rect) {
   const sx = rect.w / source.width, sy = rect.h / source.height;
   doc.setDrawColor(175); doc.setLineWidth(.1);
   for (const line of geometry.lines) doc.line(rect.x + line.a[0] * sx, rect.y + line.a[1] * sy, rect.x + line.b[0] * sx, rect.y + line.b[1] * sy);
-  const occupied = [];
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5);
-  for (const line of geometry.lines) for (const p of gridLabelAnchors(line)) {
-    const label = gridLabel(line), w = doc.getTextWidth(label) + 1.4;
-    const x = Math.max(rect.x + .5, Math.min(rect.x + rect.w - w - .5, rect.x + p[0] * sx + 1));
-    const y = Math.max(rect.y + 3, Math.min(rect.y + rect.h - 1, rect.y + p[1] * sy + (p[1] > source.height / 2 ? -1 : 3)));
-    const r = { x, y: y - 2.5, w, h: 3.2 };
-    if (occupied.some(a => r.x < a.x + a.w && r.x + r.w > a.x && r.y < a.y + a.h && r.y + r.h > a.y)) continue;
-    occupied.push(r); doc.setFillColor(255); doc.rect(r.x, r.y, r.w, r.h, 'F'); doc.setTextColor(45); doc.text(label, x + .5, y);
+  doc.setFont('helvetica','normal');doc.setFontSize(6.5);
+  const scaled={lines:geometry.lines.map(line=>({...line,a:[line.a[0]*sx,line.a[1]*sy],b:[line.b[0]*sx,line.b[1]*sy]}))};
+  const labels=layoutGridLabels(scaled,rect.w,rect.h,text=>doc.getTextWidth(text),{fontHeight:6.5*25.4/72,padding:.45,margin:.5,offset:.5});
+  for (const label of labels) {
+    const points=label.corners.map(p=>[rect.x+p[0],rect.y+p[1]]);
+    doc.setFillColor(255);doc.lines(points.slice(1).map((p,i)=>[p[0]-points[i][0],p[1]-points[i][1]]),points[0][0],points[0][1],[1,1],'F',true);
+    const c=Math.cos(label.angle),s=Math.sin(label.angle),half=doc.getTextWidth(label.text)/2,baseline=label.fontHeight*.32;
+    doc.setTextColor(45);
+    // Position the baseline explicitly; centered alignment in jsPDF shifts rotated text sideways.
+    doc.text(label.text,rect.x+label.x-half*c-baseline*s,rect.y+label.y-half*s+baseline*c,{angle:-label.angle*180/Math.PI});
   }
 }
 export function scaleBarGeometry(source, rect, box) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {gridGeometry,gridForView,gridLabel,gridLabelAnchors} from '../print/coordinate-grid.js';
+import {gridGeometry,gridForView,gridLabel,gridLabelAnchors,gridTextAngle,layoutGridLabels,gridLabelsOverlap} from '../print/coordinate-grid.js';
 const THREE=createRequire(import.meta.url)('../vendor/three.min.js');
 for (const [mine, expectedSign] of [['Santa-María', 1], ['Unificacion', -1]]) {
 const definition=JSON.parse(readFileSync(new URL('../'+mine+'/models.json',import.meta.url))).seccionesGeologicas;
@@ -12,6 +12,17 @@ const origin=new THREE.Vector3(...definition.start,1800),width=1000,height=700,i
 for(const azimuth of [0,90,345]) {
  const camera=new THREE.OrthographicCamera(-400,400,280,-280,.1,5000);camera.position.set(0,1000,0);const a=azimuth*Math.PI/180;camera.up.set(-Math.cos(a),0,-Math.sin(a));camera.lookAt(0,0,0);camera.updateMatrixWorld();
  const geometry=gridGeometry(THREE,'plan',camera,origin,width,height,10,definition);
+ const labels=layoutGridLabels(geometry,width,height,t=>t.length*6);
+ assert(labels.length>0);
+ for(const [i,label] of labels.entries()) {
+  assert(label.angle>=-Math.PI/2&&label.angle<Math.PI/2);
+  const expected=Math.atan2(label.line.b[1]-label.line.a[1],label.line.b[0]-label.line.a[0]);assert(Math.abs(Math.sin(label.angle-expected))<1e-10);
+  assert(label.corners.every(p=>p[0]>=-1e-7&&p[0]<=width+1e-7&&p[1]>=-1e-7&&p[1]<=height+1e-7));
+  assert(labels.slice(0,i).every(other=>!gridLabelsOverlap(label,other)));
+ }
+ const xy=gridGeometry(THREE,'plan',camera,origin,width,height,100);
+ const xyLabels=layoutGridLabels(xy,width,height,t=>t.length*6);assert(xyLabels.some(l=>l.line.axis==='X'));assert(xyLabels.some(l=>l.line.axis==='Y'));
+ for(const label of xyLabels)assert.equal(label.angle,gridTextAngle(label.line));
  assert(!geometry.dense);assert(geometry.lines.some(l=>l.value===0));assert(geometry.lines.some(l=>l.value===-100));assert(geometry.lines.some(l=>l.value===10));
  for(const line of geometry.lines)for(const p of [line.a,line.b]) {
   const wcs=new THREE.Vector3(p[0]/width*2-1,1-p[1]/height*2,0).unproject(camera).applyMatrix4(inverse).add(origin);
@@ -28,4 +39,7 @@ for(const azimuth of [0,90,345]) {
  assert.throws(()=>gridGeometry(THREE,'plan',camera,origin,width,height,0,definition));
 }
 }
+const a={x:50,y:50,w:80,h:10,angle:Math.PI/4};
+assert(!gridLabelsOverlap(a,{...a,x:50-15/Math.sqrt(2),y:50+15/Math.sqrt(2)}));
+assert(gridLabelsOverlap(a,{...a,x:50-5/Math.sqrt(2),y:50+5/Math.sqrt(2)}));
 console.log('PASS: Santa María NE / Unificación NW, offsets perpendiculares positivos al lado correcto, línea cero exacta, azimuths 0/90/345, etiquetas en ambos bordes, modos XY/secciones/ambas y protección de densidad.');

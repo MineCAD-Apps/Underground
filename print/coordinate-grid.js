@@ -56,6 +56,40 @@ export function gridLabel(line) {
   return line.axis + ' ' + Number(line.value.toFixed(6)).toLocaleString('es-MX', { useGrouping: false, maximumFractionDigits: 6 });
 }
 
+// Keep text parallel to the projected line and readable after any plan rotation.
+export function gridTextAngle(line) {
+  let angle = Math.atan2(line.b[1]-line.a[1],line.b[0]-line.a[0]);
+  if (angle >= Math.PI/2) angle -= Math.PI;
+  if (angle < -Math.PI/2) angle += Math.PI;
+  return angle;
+}
+export function gridLabelsOverlap(a,b,gap=0) {
+  for (const angle of [a.angle,b.angle]) for (const quarter of [0,Math.PI/2]) {
+    const axis=angle+quarter,dx=Math.cos(axis),dy=Math.sin(axis);
+    const radius=label=>(Math.abs(Math.cos(label.angle-axis))*label.w+Math.abs(Math.sin(label.angle-axis))*label.h)/2;
+    if (Math.abs((a.x-b.x)*dx+(a.y-b.y)*dy)>=radius(a)+radius(b)+gap) return false;
+  }
+  return true;
+}
+export function layoutGridLabels(geometry,width,height,measure,{fontHeight=10,padding=2,margin=2,offset=2}={}) {
+  const placed=[];
+  for (const line of geometry.lines) for (const anchor of gridLabelAnchors(line)) {
+    const text=gridLabel(line),w=measure(text)+padding*2,h=fontHeight+padding*2,angle=gridTextAngle(line),c=Math.cos(angle),s=Math.sin(angle);
+    const halfX=(Math.abs(c)*w+Math.abs(s)*h)/2,halfY=(Math.abs(s)*w+Math.abs(c)*h)/2;
+    if (halfX*2+margin*2>width || halfY*2+margin*2>height) continue;
+    const other=anchor===line.a?line.b:line.a,dx=other[0]-anchor[0],dy=other[1]-anchor[1],length=Math.hypot(dx,dy);
+    if (length<1e-8) continue;
+    const inset=w/2+margin;
+    const x=Math.max(margin+halfX,Math.min(width-margin-halfX,anchor[0]+dx/length*inset+s*(h/2+offset)));
+    const y=Math.max(margin+halfY,Math.min(height-margin-halfY,anchor[1]+dy/length*inset-c*(h/2+offset)));
+    const label={text,x,y,w,h,angle,fontHeight,line};
+    if (placed.some(p=>gridLabelsOverlap(label,p,margin/2))) continue;
+    label.corners=[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([u,v])=>[x+u*c-v*s,y+u*s+v*c]);
+    placed.push(label);
+  }
+  return placed;
+}
+
 export function drawCoordinateGrid(ctx, geometry, width, height, light, monochrome = false) {
   ctx.clearRect(0, 0, width, height);
   if (geometry.dense) {
@@ -63,15 +97,12 @@ export function drawCoordinateGrid(ctx, geometry, width, height, light, monochro
   }
   ctx.lineWidth = .6; ctx.strokeStyle = monochrome ? '#000' : light ? '#b6bdc5' : '#4c5d70';
   for (const line of geometry.lines) { ctx.beginPath(); ctx.moveTo(...line.a); ctx.lineTo(...line.b); ctx.stroke(); }
-  ctx.font = '10px Arial'; const occupied = [];
-  for (const line of geometry.lines) for (const anchor of gridLabelAnchors(line)) {
-    const label = gridLabel(line), w = ctx.measureText(label).width + 5;
-    const x = Math.max(2, Math.min(width - w - 2, anchor[0] + 3));
-    const y = Math.max(14, Math.min(height - 3, anchor[1] > height / 2 ? anchor[1] - 4 : anchor[1] + 12));
-    const rect = { x, y: y - 10, w, h: 12 };
-    if (occupied.some(r => rect.x < r.x + r.w && rect.x + rect.w > r.x && rect.y < r.y + r.h && rect.y + rect.h > r.y)) continue;
-    occupied.push(rect);
-    ctx.fillStyle = light ? '#ffffffed' : '#0d1117e8'; ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-    ctx.fillStyle = monochrome ? '#000' : light ? '#2a3038' : '#d0d9e4'; ctx.fillText(label, x + 2, y);
+  ctx.font = '10px Arial';
+  const labels=layoutGridLabels(geometry,width,height,text=>ctx.measureText(text).width);
+  for (const label of labels) {
+    ctx.save();ctx.translate(label.x,label.y);ctx.rotate(label.angle);
+    ctx.fillStyle=light?'#ffffffed':'#0d1117e8';ctx.fillRect(-label.w/2,-label.h/2,label.w,label.h);
+    ctx.fillStyle=monochrome?'#000':light?'#2a3038':'#d0d9e4';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label.text,0,0);
+    ctx.restore();
   }
 }
