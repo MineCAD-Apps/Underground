@@ -5,9 +5,9 @@ import { createWeeklyVolumes, weeklyAnchors, drawWeeklyDates, WEEK_DATE_STYLE } 
 import { combinedPlan } from './production-data.js';
 
 // Read-only rendering: all selections come from the repository tree in the parent.
-export function createMiningPlan({ THREE, getOrigin, invalidate }) {
+export function createMiningPlan({ THREE, getOrigin, invalidate, occludeVolumes = false }) {
   let drawing = '', records = [], current = null;
-  const volumes = createWeeklyVolumes(THREE);
+  const volumes = createWeeklyVolumes(THREE, { occlude: occludeVolumes });
   function update() { current = combinedPlan(records); volumes.rebuild(current, getOrigin(), 'floor'); invalidate(); }
   return {
     volumes,

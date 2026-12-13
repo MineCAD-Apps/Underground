@@ -12,7 +12,7 @@ export function prismVertices(THREE, segment, origin, elevation = 'floor') {
   // Outward winding, including the two end caps.
   return [[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]].flatMap(face => face.flatMap(i => corners[i]));
 }
-export function createWeeklyVolumes(THREE) {
+export function createWeeklyVolumes(THREE, { occlude = false } = {}) {
   const scene = new THREE.Scene(), group = new THREE.Group(); scene.add(group); group.userData.productionPlan = true;
   scene.add(new THREE.AmbientLight(0xffffff, .8));
   const sun = new THREE.DirectionalLight(0xffffff, .6); sun.position.set(1, 3, 2); scene.add(sun);
@@ -28,8 +28,8 @@ export function createWeeklyVolumes(THREE) {
       }
       for (const data of groups.values()) {
         const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.vertices, 3)); geometry.computeVertexNormals();
-        const material = new THREE.MeshPhongMaterial({ color: data.color, transparent: true, opacity: .42, depthWrite: false, depthTest: false, side: THREE.FrontSide, shininess: 18 });
-        const mesh = new THREE.Mesh(geometry, material); mesh.userData.weeklyPlan = true; mesh.renderOrder = 5; group.add(mesh);
+        const material = new THREE.MeshPhongMaterial({ color: data.color, transparent: true, opacity: .42, depthWrite: false, depthTest: occlude, side: THREE.FrontSide, shininess: 18 });
+        const mesh = new THREE.Mesh(geometry, material); mesh.userData.weeklyPlan = true; mesh.renderOrder = occlude ? 0 : 5; group.add(mesh);
       }
     }
   };

@@ -19,6 +19,9 @@ const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.F
 assert.deepEqual(geometry.boundingBox.min.toArray(), [0, 0, -2]); assert.deepEqual(geometry.boundingBox.max.toArray(), [15, 3, 2]);
 const volume = createWeeklyVolumes(THREE); volume.rebuild(plan, origin, 'floor');
 assert.equal(volume.group.children.length, 2); assert(volume.group.children.every(m => m.material.transparent && !m.material.depthWrite));
+assert(volume.group.children.every(m => !m.material.depthTest && m.renderOrder===5));
+const solidView=createWeeklyVolumes(THREE,{occlude:true});solidView.rebuild(plan,origin,'floor');
+assert(solidView.group.children.every(m => m.material.depthTest && !m.material.depthWrite && m.renderOrder===0));solidView.clear();
 assert.equal(weeklyAnchors(THREE, plan, origin).length, 2);
 const anchor = weeklyAnchors(THREE, plan, origin)[1]; assert.deepEqual(anchor.point.toArray(), [20, 1.5, -2.5]);
 volume.clear(); assert.equal(volume.group.children.length, 0);
