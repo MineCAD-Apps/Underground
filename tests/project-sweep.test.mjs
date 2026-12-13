@@ -22,6 +22,7 @@ for(const type of ['R','CP']) {
   assert.equal(p.count,6*n*segments+6*n,'Only the two outer ends have caps');
   const animation=createProjectAnimation(THREE,new THREE.Group()),events=cumulativeEvents([{date:'2026-12-01',metres:sweep.length}]);
   animation.prepare({tasks:[{id:'A',line,events}],extra:[]},origin);
+  assert(animation.group.children.every(m=>m.material.depthTest && !m.material.depthWrite && m.renderOrder===0));
   const [mesh,cap]=animation.group.children,bodyArray=mesh.geometry.attributes.position.array,capArray=cap.geometry.attributes.position.array;
   const coordinate=new THREE.Vector3(),end=new THREE.Vector3();
   for(const fraction of [.07,.29,.53,.88]) {

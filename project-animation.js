@@ -12,16 +12,16 @@ export function createProjectAnimation(THREE,sceneGroup) {
         const line=task.line,sweep=createProjectSweep(THREE,line,origin);if(!sweep)continue;
         const {geometry,pieces,profile,length:station}=sweep;
         const advance={value:station};
-        const material=new THREE.MeshPhongMaterial({color:0x248bd1,transparent:true,opacity:.28,depthTest:false,depthWrite:false,side:THREE.FrontSide});
+        const material=new THREE.MeshPhongMaterial({color:0x248bd1,transparent:true,opacity:.28,depthTest:true,depthWrite:false,side:THREE.FrontSide});
         material.onBeforeCompile=shader=>{shader.uniforms.projectAdvance=advance;shader.vertexShader='attribute float projectStation; varying float vProjectStation;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvProjectStation=projectStation;');shader.fragmentShader='uniform float projectAdvance; varying float vProjectStation;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vProjectStation>projectAdvance+max(0.0001,abs(projectAdvance)*0.000001))discard;');};
         material.customProgramCacheKey=()=> 'project-station-v2';
-        const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=6;mesh.userData.annualWork=task.id;
+        const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=0;mesh.userData.annualWork=task.id;
         // Reusable front cap follows the exact clipped skin, including quad diagonals.
         const capGeometry=new THREE.BufferGeometry(),capIndices=[],count=profile.length*2;
         capGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array((count+1)*3),3));
         for(let i=0;i<count;i++)capIndices.push(0,i+1,(i+1)%count+1);
         capGeometry.setIndex(capIndices);capGeometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),2*(line.width+line.height));
-        const cap=new THREE.Mesh(capGeometry,new THREE.MeshBasicMaterial({color:0x71e8ff,transparent:true,opacity:.75,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));cap.renderOrder=7;group.add(mesh,cap);
+        const cap=new THREE.Mesh(capGeometry,new THREE.MeshBasicMaterial({color:0x71e8ff,transparent:true,opacity:.75,depthTest:true,depthWrite:false,side:THREE.DoubleSide}));cap.renderOrder=0;group.add(mesh,cap);
         let key=String(line.id||task.id);if(entries.some(e=>e.key===key))key+='@'+task.id;
         entries.push({key,task,mesh,cap,pieces,profile,advance,length:station,last:-1,complete:false,enabled:line.visible!==false,opacity:.28});
       }
