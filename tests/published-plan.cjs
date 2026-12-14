@@ -35,6 +35,10 @@ function cubeStl() {
   await page.click('#btn-prepare-print');const frame=await(await page.waitForSelector('#print-workspace')).contentFrame();
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent.includes('diciembre de 2026'),{timeout:60000});
   console.log('IMPRESION',await frame.locator('#mining-badge').textContent());
+  const viewsBox=await frame.locator('#views').boundingBox(),divider=await frame.locator('#divider').boundingBox();
+  await page.mouse.move(divider.x+100,divider.y+3);await page.mouse.down();await page.mouse.move(divider.x+100,viewsBox.y+viewsBox.height*.3);await page.mouse.up();
+  await frame.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const split=await frame.evaluate(()=>{const a=document.getElementById('profile').clientHeight,b=document.getElementById('plan').clientHeight;return a/(a+b);});assert(Math.abs(split-.3)<.02);console.log('PROPORCION LONGITUDINAL',split);
   await page.screenshot({path:path.join(root,'tests/published-santa-print.png')});
   await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María');await frame.fill('#data-drawn','Dibujante Prueba');await frame.fill('#data-reviewed','Revisor Prueba');await frame.fill('#data-authorized','Autoriza Prueba'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);

@@ -40,6 +40,16 @@ export function legendLayout(doc, legend, width) {
   }
   return pack(.44, Math.max(1, Math.min(4, Math.floor(((width - 20) * .44 - 6) / 29))), TITLE_BLOCK_HEIGHT - 9);
 }
+export function proportionalViewBoxes(sources,area,gap=4) {
+  const weights=sources.map(source=>Number.isFinite(source.height)&&source.height>0?source.height:1);
+  const total=weights.reduce((sum,value)=>sum+value,0),usable=area.h-gap*Math.max(0,sources.length-1);
+  let y=area.y;
+  return sources.map((source,i)=>{const h=usable*weights[i]/total,box={x:area.x,y,w:area.w,h};y+=h+gap;return box;});
+}
+export function viewInterior(box) {
+  const padding=Math.min(18,box.h*.6);
+  return {x:box.x+3,y:box.y+padding*8/18,w:box.w-6,h:box.h-padding};
+}
 export function fitRectangle(source, box, factor) {
   const scale = factor ?? Math.min(box.w / source.width, box.h / source.height);
   const w = source.width * scale, h = source.height * scale;
@@ -212,10 +222,10 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
   const pages = mosaic || options.layout === 'combined' ? [[sources.profile, sources.plan]] : [[sources.profile], [sources.plan]];
   for (let page = 0; page < pages.length; page++) {
     if (page) doc.addPage(format, 'landscape');
-    const list = pages[page], available = titleBlockLayout(width,height).plotHeight, boxH = (available - (list.length - 1) * 4) / list.length;
+    const list = pages[page], available = titleBlockLayout(width,height).plotHeight;
     const annotationsLayout = cards.length ? annotationPanel(width, height, available) : null;
-    const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: annotationsLayout?.mainWidth ?? width - 20, h: boxH }));
-    const interiors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
+    const boxes = proportionalViewBoxes(list,{x:10,y:8,w:annotationsLayout?.mainWidth ?? width-20,h:available});
+    const interiors = boxes.map(viewInterior);
     const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));
     const scales = [];
     for (let i = 0; i < list.length; i++) {
