@@ -103,12 +103,16 @@ function cubeStl() {
     const source=id=>({id,camera,width:1000,height:500,grid:{enabled:false}});
     const args={THREE,jsPDF:window.jspdf.jsPDF,data:{company:'Prueba',mine:'Fichas',date:'2026-12-10'},options:{paper:'letter',layout:'combined'},sources:{profile:source('profile'),plan:source('plan')},legend:[],origin:new THREE.Vector3(),azimuth:90,capture:async()=>canvas.toDataURL(),annotations:{enabled:true,works:Array.from({length:30},(_,i)=>({name:'Obra de ensayo '+i,width:3.5,height:3,type:'R',...workClassification('D'),notes:'Nota individual '+i}))}};
     const doc=await createPlanPdf(args);const mosaic=await createPlanPdf({...args,options:{...args.options,layout:'mosaic'}});
+    const single=await createPlanPdf({...args,options:{...args.options,paper:'archd'},annotations:{enabled:true,works:[{name:'Rampa By-pass UH-1780-320',width:3.5,height:3,type:'R',...workClassification('P'),geology:'Contacto de veta',structure:'Fracturas locales',notes:'Revisar sostenimiento en el frente'}]}});
+    const singleLetter=await createPlanPdf({...args,annotations:{enabled:true,works:[{name:'Contrapozo UH-1772-118',width:1.8,height:1.8,type:'CP',...workClassification('P')}]}});
     const legend=['2026-12-02','2026-12-09','2026-12-16','2026-12-23'].map((week,i)=>({week,text:'Semana '+(i+1),hatch:true,color:0xff0000}));
     const mining={title:'Prueba de grises',month:'2026-12',works:[],legend,segments:legend.map((item,i)=>({a:[-80+i*40,0,0],b:[-40+i*40,0,0],width:15,height:3,color:item.color,week:item.week}))};
     const gray=await createPlanPdf({...args,annotations:null,legend,mining,options:{...args.options,monochrome:true}});
-    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],gray:gray.output('datauristring').split(',')[1],mosaicPages:mosaic.getNumberOfPages()};
+    return {pages:doc.getNumberOfPages(),pdf:doc.output('datauristring').split(',')[1],single:single.output('datauristring').split(',')[1],singleLetter:singleLetter.output('datauristring').split(',')[1],gray:gray.output('datauristring').split(',')[1],mosaicPages:mosaic.getNumberOfPages()};
   });assert.equal(overflow.pages,1);assert.equal(overflow.mosaicPages,4);fs.writeFileSync(path.join(root,'tests/annotations-compact.pdf'),Buffer.from(overflow.pdf,'base64'));
   fs.writeFileSync(path.join(root,'tests/weekly-grayscale.pdf'),Buffer.from(overflow.gray,'base64'));
+  fs.writeFileSync(path.join(root,'tests/single-work-archd.pdf'),Buffer.from(overflow.single,'base64'));
+  fs.writeFileSync(path.join(root,'tests/single-work-letter.pdf'),Buffer.from(overflow.singleLetter,'base64'));
   await page.getByText('Unificacion',{exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#production-tree [data-period]'));
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent==='');
   await frame.click('#close-print');await page.getByText('Santa-María',{exact:true}).click();await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached'});

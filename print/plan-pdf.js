@@ -1,5 +1,5 @@
 import { weeklyGrayPalette } from './weekly-grayscale.js';
-import { annotationPanel, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
+import { annotationPanel, annotationPanelLayout, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, layoutGridLabels } from './coordinate-grid.js';
 import { projectMiningPlan } from './mining-geometry.js';
@@ -16,9 +16,15 @@ export function applyMonochromePalette(doc) {
 const rgb = color => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const name = id => id === 'plan' ? 'Vista en planta' : 'Vista longitudinal';
 export const TITLE_BLOCK_HEIGHT = 24;
-export function titleBlockLayout(width,height,legendWidth=(width-20)*.27) {
-  const x=10,w=width-20,h=TITLE_BLOCK_HEIGHT,rightWidth=w*.28,centerWidth=w-legendWidth-rightWidth;
-  return {x,y:height-10-h,w,h,legendWidth,centerX:x+legendWidth,centerWidth,rightX:x+w-rightWidth,rightWidth,plotHeight:height-10-h-6-8};
+export function titleBlockLayout(width,height,legendWidth=(width-20)*.27,annotationWidth=0,blockHeight=TITLE_BLOCK_HEIGHT) {
+  const x=10,w=width-20,h=blockHeight,rightWidth=(w-annotationWidth)*.28,centerWidth=w-legendWidth-rightWidth-annotationWidth;
+  return {x,y:height-10-h,w,h,legendWidth,centerX:x+legendWidth,centerWidth,rightX:x+w-rightWidth,rightWidth,annotationX:x+w-rightWidth-annotationWidth,annotationWidth,plotHeight:height-10-h-6-8};
+}
+export function bottomWorkLayout(doc,cards,width,height) {
+  if(cards.length!==1)return {width:0,height:TITLE_BLOCK_HEIGHT};
+  const w=Math.min(90,Math.max(52,(width-20)*.12));
+  const layout=annotationPanelLayout(doc,cards,{w,h:height*.3},{stacked:true});
+  return {width:w,height:Math.max(TITLE_BLOCK_HEIGHT,layout.height)};
 }
 export function legendLayout(doc, legend, width) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(5.6);
@@ -66,9 +72,9 @@ function wrapped(doc, text, x, y, width, size, maxLines = 2, align = 'left') {
   }
   doc.text(lines, x, y, { align, lineHeightFactor: 1.12 });
 }
-function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth) {
-  const legendPack=legendLayout(doc,legend,width),block=titleBlockLayout(width,height,legendPack.legendWidth);
-  const {x,y,w,h,centerX,centerWidth,rightX,rightWidth}=block;
+function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth, cards=[],bottom={width:0,height:TITLE_BLOCK_HEIGHT}) {
+  const legendPack=legendLayout(doc,legend,width-bottom.width),block=titleBlockLayout(width,height,legendPack.legendWidth,bottom.width,bottom.height);
+  const {x,y,w,h,centerX,centerWidth,rightX,rightWidth,annotationX}=block;
   doc.setDrawColor(55);doc.setTextColor(25);doc.setLineWidth(.2);doc.rect(x,y,w,h);
   doc.line(centerX,y,centerX,y+h);doc.line(rightX,y,rightX,y+h);
   doc.setFont('helvetica','bold');doc.setFontSize(5.2);doc.text('LEYENDA',x+3,y+3.8);
@@ -77,7 +83,7 @@ function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth)
     doc.setTextColor(25);doc.setFont('helvetica','normal');doc.setFontSize(5.6);doc.text(entry.lines,xx+8,yy,{lineHeightFactor:1.12});
   }
   if(legendPack.overflow){doc.setFontSize(5.2);doc.text('Leyenda completa en anexo.',x+3,y+h-1.5);}
-  doc.setDrawColor(55);doc.line(centerX,y+11,rightX,y+11);
+  doc.setDrawColor(55);doc.line(centerX,y+11,annotationX,y+11);
   doc.setFont('helvetica','bold');doc.setFontSize(10);const companyWrap=doc.splitTextToSize(String(data.company||''),centerWidth-6).length>1;
   wrapped(doc,data.company,centerX+centerWidth/2,y+(companyWrap?5.3:7.2),centerWidth-6,10,2,'center');
   wrapped(doc,'Mina: '+data.mine+' · '+title,centerX+centerWidth/2,y+15.5,centerWidth-6,7,2,'center');
@@ -94,9 +100,10 @@ function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth)
   doc.text('Fecha: '+date,rightX+2,y+18.3);doc.text('Azimuth: '+Number(azimuth.toFixed(2))+'°',x+w-2,y+18.3,{align:'right'});
   doc.setDrawColor(55);doc.line(rightX,y+19.5,x+w,y+19.5);
   wrapped(doc,scaleText,rightX+2,y+22.5,rightWidth-4,5.2,1);
+  if(bottom.width)drawAnnotationPanel(doc,cards,{x:annotationX,y,w:bottom.width,h},{stacked:true});
 }
-function addLegendAppendix(doc, legend, data, format, width, height) {
-  if (!legendLayout(doc, legend, width).overflow) return;
+function addLegendAppendix(doc, legend, data, format, width, height,legendAvailableWidth=width) {
+  if (!legendLayout(doc, legend, legendAvailableWidth).overflow) return;
   const colWidth = (width - 24) / 2;
   let column = 0, y = 25;
   const start = () => {
@@ -214,18 +221,19 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
   const [width, height] = mosaic ? [(PAPER.letter[0] - margin * 2) * 2, (PAPER.letter[1] - margin * 2) * 2] : PAPER[options.paper] || PAPER.letter;
   const format = mosaic ? PAPER.letter : [width, height];
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format, compress: true });
+  const bottom=bottomWorkLayout(doc,cards,width,height);
   if (options.monochrome) { const shades = weeklyGrayPalette(mining?.legend || legend); applyMonochromePalette(doc); legend = legend.map(item => ({ ...item, color: 0, monochrome: true, grayShade: shades.get(item.week) })); }
   doc.setProperties({ title: data.mine + ' · Planta y longitudinal', author: data.drawn, creator: 'MineCAD' });
   if (mosaic) {
-    if (legendLayout(doc, legend, width).overflow) throw Error('La leyenda no cabe en el mosaico de cuatro hojas. Reduce las entradas manuales o usa una hoja mayor.');
+    if (legendLayout(doc, legend, width-bottom.width).overflow) throw Error('La leyenda no cabe en el mosaico de cuatro hojas. Reduce las entradas manuales o usa una hoja mayor.');
     doc.advancedAPI();
     doc.beginFormObject(0, 0, width * doc.internal.scaleFactor, height * doc.internal.scaleFactor, new doc.Matrix(1, 0, 0, 1, 0, 0));
   }
   const pages = mosaic || options.layout === 'combined' ? [[sources.profile, sources.plan]] : [[sources.profile], [sources.plan]];
   for (let page = 0; page < pages.length; page++) {
     if (page) doc.addPage(format, 'landscape');
-    const list = pages[page], available = titleBlockLayout(width,height).plotHeight;
-    const annotationsLayout = cards.length ? annotationPanel(width, height, available) : null;
+    const list = pages[page], available = titleBlockLayout(width,height,undefined,bottom.width,bottom.height).plotHeight;
+    const annotationsLayout = cards.length>1 ? annotationPanel(width, height, available) : null;
     const boxes = proportionalViewBoxes(list,{x:10,y:8,w:annotationsLayout?.mainWidth ?? width-20,h:available});
     const interiors = boxes.map(viewInterior);
     const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));
@@ -257,10 +265,10 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       scaleBar(doc, source, rect, box);
       scales.push(Number(((source.camera.right - source.camera.left) * 1000 / rect.w).toFixed(1)));
     }
-    if (cards.length) drawAnnotationPanel(doc, cards, annotationsLayout.panel);
+    if (annotationsLayout) drawAnnotationPanel(doc, cards, annotationsLayout.panel);
     const title = (list.length === 2 ? 'Vista longitudinal y vista en planta' : name(list[0].id)) + (mining ? ' · ' + mining.title : '');
     const scaleText = scales.every(n => n === scales[0]) ? 'Escala 1:' + scales[0] : 'Long. 1:' + scales[0] + ' · Planta 1:' + scales[1];
-    titleBlock(doc, data, title, legend, width, height, scaleText, azimuth);
+    titleBlock(doc, data, title, legend, width, height, scaleText, azimuth,bottom.width?cards:[],bottom);
     doc.setFontSize(6); doc.setTextColor(80); doc.text('Imprimir al 100% para conservar la escala · Coordenadas WCS · Unidades: m', width - 10, height - 5, { align: 'right' });
     if (mining) doc.text(mining.calendarNote || 'Plan: solo días del mes indicado; semanas de lunes a domingo.', 10, height - 5);
   }
@@ -284,6 +292,6 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
       doc.text('Hoja ' + (tile + 1) + '/4 · ' + (row ? 'Inferior' : 'Superior') + ' ' + (col ? 'derecha' : 'izquierda') + ' · Imprimir al 100% y recortar por las marcas', margin, ph - 4);
       doc.compatAPI();
     }
-  } else addLegendAppendix(doc, legend, data, format, width, height);
+  } else addLegendAppendix(doc, legend, data, format, width, height,width-bottom.width);
   return doc;
 }

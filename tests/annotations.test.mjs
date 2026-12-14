@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {workClassification,workAnnotations} from '../print/work-annotations.js';
 import {annotationPanel,annotationPanelLayout,drawAnnotationPanel,groupAnnotationWorks} from '../print/pdf-annotations.js';
-import {scaleBarGeometry} from '../print/plan-pdf.js';
+import {scaleBarGeometry,bottomWorkLayout,titleBlockLayout,PAPER} from '../print/plan-pdf.js';
 import {normalizeDesignLines} from '../print/design-lines.js';
 import {buildMonthlyPlan} from '../print/mining-geometry.js';
 assert.deepEqual(workClassification('D'),{activity:'Desarrollo',material:'Mineral'});
@@ -39,3 +39,16 @@ drawAnnotationPanel(dimensionDoc,[{...cards[0],type:'CP',width:1.8,height:1.8}],
 const vertical=dimensionTexts.find(t=>t.options.angle===90),circle=circles[0];
 assert(vertical);assert.equal(vertical.options.align,undefined);assert(vertical.x-vertical.size*25.4/72>circle.x+circle.r);assert(vertical.y>circle.y);
 console.log('PASS: cota vertical fuera del perfil, sin centrado previo a la rotación.');
+for(const [width,height] of Object.values(PAPER)){
+ const bottom=bottomWorkLayout(dimensionDoc,[cards[0]],width,height);
+ const block=titleBlockLayout(width,height,(width-20-bottom.width)*.27,bottom.width,bottom.height);
+ assert(block.centerWidth>0);assert.equal(block.annotationX+block.annotationWidth,block.rightX);
+ assert(Math.abs(block.y+block.h-(height-10))<1e-8);assert(block.plotHeight>0);
+ assert.equal(bottomWorkLayout(dimensionDoc,[cards[0],cards[0]],width,height).width,0);
+}
+dimensionTexts.length=circles.length=0;
+const bottom=bottomWorkLayout(dimensionDoc,[{...cards[0],type:'CP'}],900,600);
+drawAnnotationPanel(dimensionDoc,[{...cards[0],type:'CP'}],{x:500,y:500,w:bottom.width,h:bottom.height},{stacked:true});
+assert(dimensionTexts.find(t=>t.options.angle===90).size>3.5*2);
+assert(dimensionTexts.find(t=>Array.isArray(t.text)&&t.text.includes(cards[0].name)).y>circles[0].y+circles[0].r);
+console.log('PASS: ficha única apilada en el cuadro inferior, cotas mayores al doble y ancho completo disponible para las vistas.');
