@@ -2,11 +2,12 @@ export const WEEK_DATE_STYLE = Object.freeze({ pixels: 14, pdfPoints: 8.4, offse
 import {dipOffset,miningType} from '../project-profile.js';
 // Shared by the 3D viewer, the two orthographic views and the PDF capture.
 export function prismVertices(THREE, segment, origin, elevation = 'floor') {
+  if(miningType(segment.type)==='BL')throw Error('El volumen BL requiere sus dos líneas compañeras en el plan anual.');
   const a = new THREE.Vector3(...segment.a), b = new THREE.Vector3(...segment.b);
   const tangent = b.clone().sub(a).normalize(), side = new THREE.Vector3(-tangent.y, tangent.x, 0);
   if (side.lengthSq() < 1e-10) side.set(1, 0, 0); else side.normalize();
   const vertical = new THREE.Vector3().crossVectors(tangent, side).normalize(), corners = [];
-  const shear=['CR','BL'].includes(miningType(segment.type))?-dipOffset(segment):0;
+  const shear=miningType(segment.type)==='CR'?-dipOffset(segment):0;
   for (const end of [a, b]) for (const x of [-.5, .5]) for (const z of (elevation === 'center' ? [-.5, .5] : [0, 1])) {
     const p = end.clone().addScaledVector(side, x * segment.width+z*shear).addScaledVector(vertical, z * segment.height).sub(origin);
     corners.push([p.x, p.z, -p.y]);

@@ -72,6 +72,7 @@ export function buildMonthlyPlan(days, lines, month, periods = []) {
     if (allNames.get(key).size > 1) { warnings.push(group.name + ': nombre repetido en Excel con distintos ID.'); continue; }
     if (found.length !== 1) { if (lines.length) warnings.push(group.name + (found.length ? ': varias líneas del JSON con el mismo nombre.' : ': no tiene una línea de diseño con ese nombre en el JSON cargado.')); continue; }
     const line = found[0];
+    if(line.type==='BL'){warnings.push(group.name+': el rebaje BL se representa con sus dos límites en Proy_Diseno_General.json y la animación del plan anual; no como un tramo de avance lineal mensual.');continue;}
     if (!line.visible) { warnings.push(group.name + ': layer apagado/congelado o línea oculta.'); continue; }
     if (line.closed || line.points.length < 2 || !line.points.every(p => p.length === 3 && p.every(Number.isFinite))) { warnings.push(group.name + ': línea cerrada o geometría inválida.'); continue; }
     if (!(line.width > 0 && line.height > 0 && Number.isFinite(line.width) && Number.isFinite(line.height))) { warnings.push(group.name + ': falta ancho/alto válido en Xdata.'); continue; }

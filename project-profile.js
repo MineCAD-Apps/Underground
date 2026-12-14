@@ -14,7 +14,8 @@ export function projectProfile(line, segments = 6) {
   const width=line.width,height=line.height;
   if (!(width>0&&height>0&&Number.isFinite(width)&&Number.isFinite(height))) throw Error('Sección de proyecto inválida.');
   if(line.type==='CP')return Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return {u:Math.cos(a)*height/2,v:Math.sin(a)*height/2,nx:Math.cos(a),ny:Math.sin(a)};});
-  if(['CR','BL'].includes(miningType(line.type))){
+  if(miningType(line.type)==='BL')return [{u:-width/2,v:0},{u:width/2,v:0},{u:width/2,v:height},{u:-width/2,v:height}];
+  if(miningType(line.type)==='CR'){
     // Sweep u points to the left of the original polyline direction.
     const shift=-dipOffset(line),half=width/2;
     return [{u:-half,v:0},{u:half,v:0},{u:half+shift,v:height},{u:-half+shift,v:height}];

@@ -13,9 +13,22 @@ También se aceptan los layers base `Proy_Diseno_General` y `Proy_Diseno_Semanal
 
 `asignar xdata.lsp` ofrece `CR` (corte y relleno) y `BL` (barrenación larga) en lugar de `TU`. La clasificación `D/P/T` se conserva como dato independiente. El campo 6 de `LINE_XDATA_FIJOS` mantiene el ángulo de echado, medido desde la horizontal, con signo positivo a la derecha y negativo a la izquierda respecto al sentido original de la línea. Para los demás tipos, ese campo conserva su significado anterior de densidad.
 
-El exportador añade `echado` al JSON de CR/BL, valida su presencia y rango -90° a 90°, y convierte el tipo histórico `TU` a `CR` al exportar, sin modificar los Xdata del dibujo. Un JSON antiguo de TU sin echado debe exportarse de nuevo. El visor usa el paralelogramo inclinado en lugar del perfil de túnel, conservando la línea en el centro del piso y las dimensiones originales. Se mantiene también la convención del Lisp existente para los ángulos límite: desplazamiento nulo con |echado| ≤ 0.01° o ≥ 89.99°.
+El exportador añade `echado` al JSON de CR/BL, valida su presencia y rango -90° a 90°, y convierte el tipo histórico `TU` a `CR` al exportar, sin modificar los Xdata del dibujo. Un JSON antiguo de TU sin echado debe exportarse de nuevo. Para CR, el visor usa el paralelogramo inclinado en lugar del perfil de túnel, conservando la línea en el centro del piso y las dimensiones originales. Se mantiene también la convención del Lisp existente para los ángulos límite: desplazamiento nulo con |echado| ≤ 0.01° o ≥ 89.99°.
 
-Este cambio incorpora tipos y echado; la vinculación y animación de un volumen BL entre las líneas compañeras `_A` y `_B` es una ampliación independiente y todavía no está implementada. Exportarlas como BL conserva su información, pero no las fusiona como un rebaje único.
+### Rebajes BL en el plan anual
+
+Dibuja ambos límites en sus coordenadas reales, en un layer `Proy_Diseno_General_…`, y asigna tipo BL:
+
+- `Rebaje BL 1750-410_A`: límite inferior.
+- `Rebaje BL 1750-410_B`: límite superior.
+
+En el Excel usa una sola obra: `Rebaje BL 1750-410`, sin sufijo. Si se proporciona `idObra` en el JSON, debe ser el mismo ID del Excel para ambas compañeras. Los anchos y la clasificación D/P/T deben coincidir. El echado y el alto de Xdata se conservan como referencia; **la forma, inclinación y altura del rebaje se obtienen de ambas líneas**, sin aplicar otro desplazamiento por echado.
+
+No requieren igual cantidad de vértices. El visor interpola ambas por su longitud relativa, conservando las posiciones originales, y corrige en memoria el sentido de B si sus extremos están invertidos. B debe quedar por encima de A a lo largo del rebaje. La revisión muestra compañeras faltantes, sufijos ausentes, duplicados, anchos/clasificaciones distintos y límites incompatibles, sin dibujar un volumen provisional incorrecto.
+
+El rebaje aparece una sola vez en Proyectos, revisión y Gantt. La animación progresa de A hacia B con la cantidad acumulada del Excel dividida entre su cantidad total. Para el escenario guardado, el total se toma de la cantidad de la obra; en Programa se usa la columna opcional `Cantidad`. Si el formato no proporciona un total, se usa la suma programada de esa obra. Se conservan las pausas y precedencias del calendario publicado. Las toneladas se leen por separado de los metros; no se convierten mediante densidad ni se calcula una reserva a partir de la geometría.
+
+Esta vinculación corresponde a los proyectos generales y su animación anual. El formato flexible mensual de metros conserva su funcionamiento actual.
 
 `EXPORTSTL` ofrece **Todo / General / Semanal**. General y Semanal solo exportan sus líneas, sin regenerar STL. Todo incluye sólidos, superficie y ambos grupos de líneas. `EXPORTPROY` y `EXPORTPLAN` siguen funcionando como alias de General y Semanal.
 

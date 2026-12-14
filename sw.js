@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v59-metodos-cr-bl';
+const CACHE = 'visor-mina-v60-rebajes-bl';
 
 const PRECACHE = [
   './',
@@ -14,14 +14,15 @@ const PRECACHE = [
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',
-  './annual-projects.js?v=40',
-  './print/xlsx-reader.js?v=40',
-  './print/saved-scenario.js?v=40',
+  './annual-projects.js?v=60',
+  './print/xlsx-reader.js?v=60',
+  './print/saved-scenario.js?v=60',
   './print/design-lines.js?v=30',
   './project-schedule.js',
-  './project-animation.js?v=38',
-  './project-sweep.js?v=59',
-  './project-profile.js?v=59',
+  './blast-hole.js',
+  './project-animation.js?v=60',
+  './project-sweep.js?v=60',
+  './project-profile.js?v=60',
   './print/production-data.js',
   './print/weekly-volumes.js',
   './print/weekly-grayscale.js',

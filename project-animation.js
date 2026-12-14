@@ -1,15 +1,26 @@
-import { createProjectSweep } from './project-sweep.js?v=59';
+import { createProjectSweep } from './project-sweep.js?v=60';
 import { distanceAt } from './project-schedule.js';
+import { createBlastHoleGeometry } from './blast-hole.js';
 export function createProjectAnimation(THREE,sceneGroup) {
   const group=new THREE.Group();group.userData.annualProjects=true;sceneGroup.add(group);let entries=[];
   const capU=new THREE.Vector3(),capV=new THREE.Vector3(),capPoint=new THREE.Vector3();
   function clear(){for(const mesh of [...group.children]){mesh.geometry.dispose();mesh.material.dispose();group.remove(mesh);}entries=[];}
-  function show(e){e.mesh.visible=e.enabled&&e.last>0;e.cap.visible=e.enabled&&!e.complete&&e.last>0&&e.last<e.length;}
+  function show(e){e.mesh.visible=e.enabled&&e.last>0;if(e.cap)e.cap.visible=e.enabled&&!e.complete&&e.last>0&&e.last<e.length;}
   return {group,clear,
     prepare(review,origin){
       clear();
       for(const task of [...review.tasks,...review.extra.map(line=>({id:'extra-'+line.id,line,events:[]}))].filter(t=>t.line && !t.line.closed && t.line.points.length>1 && t.line.width>0 && t.line.height>0 && Number.isFinite(t.line.width) && Number.isFinite(t.line.height))){
-        const line=task.line,sweep=createProjectSweep(THREE,line,origin);if(!sweep)continue;
+        const line=task.line;
+        if(line.type==='BL'){
+          const geometry=createBlastHoleGeometry(THREE,line,origin);if(!geometry)continue;
+          const advance={value:1},material=new THREE.MeshPhongMaterial({color:0x248bd1,transparent:true,opacity:.28,depthTest:true,depthWrite:false,side:THREE.FrontSide,flatShading:true});
+          material.onBeforeCompile=shader=>{shader.uniforms.blastAdvance=advance;shader.vertexShader='attribute vec3 blastBase; uniform float blastAdvance;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=mix(blastBase,position,blastAdvance);');};
+          material.customProgramCacheKey=()=> 'blast-hole-boundaries-v1';
+          const mesh=new THREE.Mesh(geometry,material);mesh.renderOrder=0;mesh.userData.annualWork=task.id;mesh.userData.blastHole=true;group.add(mesh);
+          let key=String(line.id||task.id);if(entries.some(e=>e.key===key))key+='@'+task.id;
+          entries.push({key,task,mesh,cap:null,advance,length:1,last:-1,complete:false,enabled:line.visible!==false,opacity:.28,blastHole:true});continue;
+        }
+        const sweep=createProjectSweep(THREE,line,origin);if(!sweep)continue;
         const {geometry,pieces,profile,length:station}=sweep;
         const advance={value:station};
         const material=new THREE.MeshPhongMaterial({color:0x248bd1,transparent:true,opacity:.28,depthTest:true,depthWrite:false,side:THREE.FrontSide});
@@ -27,7 +38,9 @@ export function createProjectAnimation(THREE,sceneGroup) {
       }
     },
     setTime(time,complete=false){
-      for(const e of entries){e.complete=complete;const metres=complete?e.length:Math.min(e.length,distanceAt(e.task.events,time));if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
+      for(const e of entries){e.complete=complete;
+        if(e.blastHole){const total=e.task.targetQuantity||e.task.total||e.task.events.reduce((sum,event)=>sum+event.metres,0);const progress=complete?1:total>0?Math.max(0,Math.min(1,distanceAt(e.task.events,time)/total)):0;e.last=progress;e.advance.value=progress;show(e);continue;}
+        const metres=complete?e.length:Math.min(e.length,distanceAt(e.task.events,time));if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
         let lo=0,hi=e.pieces.length;while(lo<hi){const mid=(lo+hi)>>1;if(e.pieces[mid].end<metres)lo=mid+1;else hi=mid;}const index=Math.min(lo,e.pieces.length-1),piece=e.pieces[index];
         e.mesh.geometry.setDrawRange(0,piece?.drawEnd||0);
         if(piece&&!complete&&metres>0&&metres<e.length){
@@ -48,7 +61,7 @@ export function createProjectAnimation(THREE,sceneGroup) {
     get works(){return entries.map(e=>({key:e.key,name:e.task.line.name,enabled:e.enabled,opacity:e.opacity}));},
     setWorkVisible(key,value){const e=entries.find(e=>e.key===key);if(e){e.enabled=!!value;show(e);}},
     setAllVisible(value){for(const e of entries){e.enabled=!!value;show(e);}},
-    setWorkOpacity(key,value){const e=entries.find(e=>e.key===key);if(e){e.opacity=Math.max(.05,Math.min(1,value));e.mesh.material.opacity=e.opacity;e.cap.material.opacity=Math.min(1,e.opacity*(.75/.28));}},
+    setWorkOpacity(key,value){const e=entries.find(e=>e.key===key);if(e){e.opacity=Math.max(.05,Math.min(1,value));e.mesh.material.opacity=e.opacity;if(e.cap)e.cap.material.opacity=Math.min(1,e.opacity*(.75/.28));}},
     bounds(box){group.updateMatrixWorld(true);let found=false;for(const e of entries)if(e.enabled){box.expandByObject(e.mesh);found=true;}return found;},
     get meshCount(){return entries.length;}
   };

@@ -2,8 +2,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/mining-methods.test.mjs && node tests/planar-plan.test.mjs && node tests/print-split.test.mjs && node tests/title-block.test.mjs && node tests/weekly-grayscale.test.mjs && node tests/annotations.test.mjs && node tests/geological-grid.test.mjs && node tests/work-labels.test.mjs && node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/saved-scenario.test.mjs && node tests/project-profile.test.mjs && node tests/project-sweep.test.mjs",
-    "test:browser": "node tests/browser-smoke.cjs && node tests/weekly-depth.cjs && node tests/annual-depth.cjs"
+    "test": "node tests/blast-hole.test.mjs && node tests/mining-methods.test.mjs && node tests/planar-plan.test.mjs && node tests/print-split.test.mjs && node tests/title-block.test.mjs && node tests/weekly-grayscale.test.mjs && node tests/annotations.test.mjs && node tests/geological-grid.test.mjs && node tests/work-labels.test.mjs && node tests/view-layout.test.mjs && node tests/pointer-navigation.test.mjs && node tests/orthographic-depth.test.mjs && node tests/weekly-volumes.test.mjs && node tests/project-schedule.test.mjs && node tests/saved-scenario.test.mjs && node tests/project-profile.test.mjs && node tests/project-sweep.test.mjs",
+    "test:browser": "node tests/blast-hole.cjs && node tests/browser-smoke.cjs && node tests/weekly-depth.cjs && node tests/annual-depth.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

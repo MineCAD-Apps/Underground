@@ -1,4 +1,4 @@
-import { savedScenarioWorkbook } from './saved-scenario.js?v=40';
+import { savedScenarioWorkbook } from './saved-scenario.js?v=60';
 const decoder = new TextDecoder();
 const local = (root, name) => [...root.getElementsByTagNameNS('*', name)];
 const column = cell => (cell.getAttribute('r') || '').replace(/\d+$/, '');
@@ -95,24 +95,26 @@ export async function readMiningWorkbook(file, options = {}) {
     for (const row of rows.filter(r => r.number > header.number)) {
       const get = label => value(row.cells.get(cols[label])).trim(), id = get('ID'), name = get('Obra');
       if (!id || !name || (!get('Unidad') && !get('Inicio') && !get('Fin')) || /^TOTAL(?:\s|$)/i.test(id)) continue;
-      activities.push({id,name,unit:get('Unidad').toLowerCase(),type:get('Tipo'),start:excelDate(get('Inicio')),end:excelDate(get('Fin')),rule:get('Predecesoras y regla')});
+      activities.push({id,name,unit:get('Unidad').toLowerCase(),type:get('Tipo'),quantity:get('Cantidad')?number(get('Cantidad'),row.number):undefined,start:excelDate(get('Inicio')),end:excelDate(get('Fin')),rule:get('Predecesoras y regla')});
     }
   }
   if (daily) {
     const rows = await readRows(daily), header = rows.find(r => ['Fecha', 'Obra', 'Unidad', 'Cantidad'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
     if (!header) throw Error('Faltan columnas de Detalle diario.');
-    const cols = Object.fromEntries([...header.cells].map(([key, cell]) => [value(cell).trim(), key])); const days = []; let omittedTonnes = 0;
+    const cols = Object.fromEntries([...header.cells].map(([key, cell]) => [value(cell).trim(), key])); const days = [], quantities = []; let omittedTonnes = 0;
     const date1904 = ['1', 'true'].includes(local(book, 'workbookPr')[0]?.getAttribute('date1904'));
     for (const row of rows.filter(r => r.number > header.number)) {
       const get = key => value(row.cells.get(cols[key])).trim(), name = get('Obra'), raw = get('Fecha'); if (!name || !raw) continue;
-      if (get('Unidad').toLowerCase() !== 'm') { omittedTonnes++; continue; }
+      const unit=get('Unidad').toLowerCase();
+      if (unit !== 'm') { omittedTonnes++; if(!options.annual)continue; }
       const metres = number(get('Cantidad'), row.number); if (!metres) continue;
       const date = /^\d+(\.\d+)?$/.test(raw) ? new Date(Date.UTC(1899, 11, 30) + (Number(raw) + (date1904 ? 1462 : 0)) * 86400000) : new Date(raw);
       if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida en fila ' + row.number);
       const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
-      days.push({ date: iso(date), week: iso(monday), id: get('ID'), name, metres });
+      const record={date:iso(date),week:iso(monday),id:get('ID'),name};
+      if(unit==='m')days.push({...record,metres});else quantities.push({...record,unit,quantity:metres});
     }
-    return { filename: file.name, days, omittedTonnes, format: 'daily', ...(activities ? {activities} : {}) };
+    return { filename: file.name, days, quantities, omittedTonnes, format: 'daily', ...(activities ? {activities} : {}) };
   }
   const candidates = [], months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   for (const sheet of sheets) {

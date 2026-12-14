@@ -8,6 +8,8 @@ assert.deepEqual(book.days.map(d=>[d.date,d.metres]),[['2026-11-07',6],['2026-11
 assert.equal(book.activities[0].start,'2026-11-07');assert.equal(book.activities[0].end,'2026-11-09');
 assert.equal(book.activities[1].end,'2026-11-10');assert.equal(book.activities[1].predecessors[0].id,'A');
 assert.equal(book.days.reduce((s,d)=>s+d.metres,0),12,'Do not convert tonnes to metres');
+assert.equal(book.quantities.length,1);assert.equal(book.quantities[0].quantity,100);assert.equal(book.quantities[0].unit,'t');
+assert.equal(book.activities[1].quantity,100);
 assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[]},works,'x.xlsx'),/programación/);
 assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[{workId:'missing',start:1,end:2,quantity:1}]},works,'x.xlsx'),/no está/);
 assert.throws(()=>savedScenarioWorkbook({...scenario,levelingSource:'{"works":{}}'},works,'x.xlsx'),/desactualizada/);

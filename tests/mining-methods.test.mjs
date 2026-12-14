@@ -11,7 +11,7 @@ const raw={nombre:'Rebaje',tipo:'CR',categoria:'T',ancho:3,alto:4,echado:45,vert
 for(const type of ['CR','BL','TU'])for(const dip of [-80,-45,0,45,80,90]){
  const [line]=normalizeDesignLines({lineas:[{...raw,tipo:type,echado:dip}]});
  assert.equal(line.type,type==='TU'?'CR':type);assert.equal(line.category,'T');assert.equal(line.dip,dip);
- const profile=projectProfile(line),shift=-dipOffset(line);
+ const profile=projectProfile(line),shift=line.type==='BL'?0:-dipOffset(line);
  assert.equal(profile.length,4);assert(Math.abs(profile[2].u-profile[1].u-shift)<1e-9);
  assert.equal(profile[2].v,4);assert.equal(profile[0].v,0);
 }
@@ -37,4 +37,4 @@ for(const dip of [-45,45]){
  assert(Math.abs((Math.min(...tops)+Math.max(...tops))/2-dipOffset(line))<1e-5);
  animation.clear();
 }
-console.log('PASS: CR/BL independientes de D/P/T, TU compatible, echado con signo, paralelogramo, animación y plan semanal conservan dimensiones y sentido.');
+console.log('PASS: CR/BL independientes de D/P/T, TU compatible, paralelogramo CR con echado y referencia BL sin desplazamiento adicional.');

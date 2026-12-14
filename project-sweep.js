@@ -1,4 +1,4 @@
-import { projectProfile } from './project-profile.js?v=59';
+import { projectProfile } from './project-profile.js?v=60';
 
 // A single closed skin: neighboring segments share exactly the same joint ring.
 // Original design vertices remain the floor center (or the circular CP axis).
