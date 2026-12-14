@@ -6,8 +6,8 @@ import { cumulativeEvents,dayNumber } from '../project-schedule.js';
 const THREE=createRequire(import.meta.url)('../vendor/three.min.js');
 const origin=new THREE.Vector3(428800,2984000,1800);
 const offsets=[[0,0,0],[10,0,0],[10,0,0],[18,3,1],[22,10,3],[20,17,4],[12,20,4],[0,20,1]];
-for(const type of ['R','CP']) {
-  const line={id:'A',name:'Curva',type,width:4,height:3,points:offsets.map(p=>p.map((v,i)=>v+origin.getComponent(i)))};
+for(const type of ['R','CP','CR']) {
+  const line={id:'A',name:'Curva',type,dip:45,width:4,height:3,points:offsets.map(p=>p.map((v,i)=>v+origin.getComponent(i)))};
   const sweep=createProjectSweep(THREE,line,origin),p=sweep.geometry.attributes.position,s=sweep.geometry.attributes.projectStation;
   const key=v=>v.toArray().map(x=>x.toFixed(5)).join(','),edges=new Map();let internalCaps=0;
   const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();

@@ -79,12 +79,12 @@ export function buildMonthlyPlan(days, lines, month, periods = []) {
     if (Math.min(total, available) > 1e-6) {
       const midpoint = Math.min(total, available) / 2;
       const piece = sliceLine(line.points, 0, midpoint).at(-1);
-      works.push({ number: numbers.get(key), name: group.name, point: piece[1], width: line.width, height: line.height, type: line.type, category: line.category, geology: line.geology, structure: line.structure, notes: line.notes });
+      works.push({ number: numbers.get(key), name: group.name, point: piece[1], width: line.width, height: line.height, type: line.type, dip: line.dip, category: line.category, geology: line.geology, structure: line.structure, notes: line.notes });
     }
     for (const item of legend) {
       const metres = group.weeks.get(item.week) || 0;
       const end = Math.min(available, station + metres);
-      for (const [a, b] of sliceLine(line.points, station, end)) segments.push({ a, b, type: line.type, width: line.width, height: line.height, color: item.color, pattern: item.pattern, week: item.week, name: group.name });
+      for (const [a, b] of sliceLine(line.points, station, end)) segments.push({ a, b, type: line.type, dip: line.dip, width: line.width, height: line.height, color: item.color, pattern: item.pattern, week: item.week, name: group.name });
       shown += Math.max(0, end - station); station += metres;
     }
     if (total > available + .001) warnings.push(group.name + ': plan ' + total.toFixed(2) + ' m; línea ' + available.toFixed(2) + ' m. Se muestra hasta su final.');

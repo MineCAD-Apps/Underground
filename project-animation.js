@@ -1,4 +1,4 @@
-import { createProjectSweep } from './project-sweep.js?v=38';
+import { createProjectSweep } from './project-sweep.js?v=59';
 import { distanceAt } from './project-schedule.js';
 export function createProjectAnimation(THREE,sceneGroup) {
   const group=new THREE.Group();group.userData.annualProjects=true;sceneGroup.add(group);let entries=[];
@@ -34,7 +34,7 @@ export function createProjectAnimation(THREE,sceneGroup) {
           const fraction=(metres-piece.start)/(piece.end-piece.start),attribute=e.cap.geometry.attributes.position;
           e.cap.position.lerpVectors(piece.a,piece.b,fraction);
           capU.lerpVectors(piece.u0,piece.u1,fraction);capV.lerpVectors(piece.v0,piece.v1,fraction);
-          capPoint.copy(capV).multiplyScalar(e.task.line.type==='CP'?0:e.task.line.height/2);attribute.setXYZ(0,capPoint.x,capPoint.y,capPoint.z);
+          capPoint.set(0,0,0);for(const p of e.profile)capPoint.addScaledVector(capU,p.u/e.profile.length).addScaledVector(capV,p.v/e.profile.length);attribute.setXYZ(0,capPoint.x,capPoint.y,capPoint.z);
           for(let k=0;k<e.profile.length;k++){
             const p=e.profile[k],q=e.profile[(k+1)%e.profile.length];
             capPoint.copy(capU).multiplyScalar(p.u).addScaledVector(capV,p.v);attribute.setXYZ(2*k+1,capPoint.x,capPoint.y,capPoint.z);

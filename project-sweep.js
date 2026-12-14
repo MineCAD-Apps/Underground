@@ -1,4 +1,4 @@
-import { projectProfile } from './project-profile.js?v=33';
+import { projectProfile } from './project-profile.js?v=59';
 
 // A single closed skin: neighboring segments share exactly the same joint ring.
 // Original design vertices remain the floor center (or the circular CP axis).
@@ -43,7 +43,7 @@ export function createProjectSweep(THREE,line,origin) {
   const positions=[],normals=[],stations=[],pieces=[];
   const vertex=(p,station,normal)=>{const q=p.clone().sub(origin).applyMatrix4(rotation),n=normal.clone().transformDirection(rotation);positions.push(q.x,q.y,q.z);normals.push(n.x,n.y,n.z);stations.push(station);};
   function endCap(ring,station,reverse){
-    const center=ring.center.clone().addScaledVector(ring.v,line.type==='CP'?0:line.height/2),normal=ring.tangent.clone().multiplyScalar(reverse?-1:1);
+    const center=profile.reduce((sum,p)=>sum.addScaledVector(ring.u,p.u).addScaledVector(ring.v,p.v),ring.center.clone().multiplyScalar(profile.length)).divideScalar(profile.length),normal=ring.tangent.clone().multiplyScalar(reverse?-1:1);
     for(let k=0;k<profile.length;k++){const j=(k+1)%profile.length;vertex(center,station,normal);vertex(ring.vertices[reverse?j:k],station,normal);vertex(ring.vertices[reverse?k:j],station,normal);}
   }
   endCap(rings[0],0,true);

@@ -7,7 +7,15 @@ Carga `Exportar_stl.lsp` con **APPLOAD**.
 | Proyecto completo | `Proy_Diseno_General_Rampa` | `EXPORTGENERAL` | `Proy_Diseno_General.json` |
 | Avance semanal del mes | `Proy_Diseno_Semanal_Rampa` | `EXPORTSEMANAL` | `Proy_Diseno_Semanal.json` |
 
-También se aceptan los layers base `Proy_Diseno_General` y `Proy_Diseno_Semanal`, sin sufijo. Los prefijos antiguos ya no se detectan: renombra los layers del DWG. Los Xdata y el formato del JSON no cambian.
+También se aceptan los layers base `Proy_Diseno_General` y `Proy_Diseno_Semanal`, sin sufijo. Los prefijos antiguos ya no se detectan: renombra los layers del DWG.
+
+## Métodos CR y BL
+
+`asignar xdata.lsp` ofrece `CR` (corte y relleno) y `BL` (barrenación larga) en lugar de `TU`. La clasificación `D/P/T` se conserva como dato independiente. El campo 6 de `LINE_XDATA_FIJOS` mantiene el ángulo de echado, medido desde la horizontal, con signo positivo a la derecha y negativo a la izquierda respecto al sentido original de la línea. Para los demás tipos, ese campo conserva su significado anterior de densidad.
+
+El exportador añade `echado` al JSON de CR/BL, valida su presencia y rango -90° a 90°, y convierte el tipo histórico `TU` a `CR` al exportar, sin modificar los Xdata del dibujo. Un JSON antiguo de TU sin echado debe exportarse de nuevo. El visor usa el paralelogramo inclinado en lugar del perfil de túnel, conservando la línea en el centro del piso y las dimensiones originales. Se mantiene también la convención del Lisp existente para los ángulos límite: desplazamiento nulo con |echado| ≤ 0.01° o ≥ 89.99°.
+
+Este cambio incorpora tipos y echado; la vinculación y animación de un volumen BL entre las líneas compañeras `_A` y `_B` es una ampliación independiente y todavía no está implementada. Exportarlas como BL conserva su información, pero no las fusiona como un rebaje único.
 
 `EXPORTSTL` ofrece **Todo / General / Semanal**. General y Semanal solo exportan sus líneas, sin regenerar STL. Todo incluye sólidos, superficie y ambos grupos de líneas. `EXPORTPROY` y `EXPORTPLAN` siguen funcionando como alias de General y Semanal.
 

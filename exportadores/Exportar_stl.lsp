@@ -412,7 +412,7 @@
   (foreach reason reasons (princ (strcat "\n  - " reason)))
 )
 
-(defun stl:design-data (prefix / selection index entity data layer handle flags entityType xd pair tag name width height widthTag heightTag widthValue heightValue points pointResult records errors names key textIndex kind category reasons duplicate)
+(defun stl:design-data (prefix / selection index entity data layer handle flags entityType xd pair tag name width height dip widthTag heightTag widthValue heightValue points pointResult records errors names key textIndex kind category reasons duplicate)
   ;; Include other curve types so a 2D polyline or LINE is diagnosed, not ignored.
   (setq selection (ssget "_X" '((0 . "POLYLINE,LWPOLYLINE,LINE,SPLINE,ARC,CIRCLE,ELLIPSE"))) index 0 errors 0)
   (if selection (repeat (sslength selection)
@@ -422,7 +422,7 @@
     (if (or (= (strcase layer) prefix) (= (substr (strcase layer) 1 (1+ (strlen prefix))) (strcat prefix "_")))
       (progn
         (setq xd (cdadr (assoc -3 (entget entity '("LINE_XDATA_FIJOS")))))
-        (setq tag nil name nil width nil height nil points nil textIndex -1 kind "" category ""
+        (setq tag nil name nil width nil height nil dip nil points nil textIndex -1 kind "" category ""
               widthTag nil heightTag nil widthValue nil heightValue nil reasons nil duplicate nil)
         (foreach pair xd
           (cond
@@ -433,7 +433,13 @@
               (setq tag (cdr pair))
               (cond ((equal tag 3) (setq widthTag T)) ((equal tag 4) (setq heightTag T))))
             ((= (car pair) 1040)
-              (cond ((equal tag 3) (setq width (cdr pair) widthValue T)) ((equal tag 4) (setq height (cdr pair) heightValue T))))))
+              (cond ((equal tag 3) (setq width (cdr pair) widthValue T)) ((equal tag 4) (setq height (cdr pair) heightValue T)) ((equal tag 6) (setq dip (cdr pair)))))))
+        (setq kind (strcase kind))
+        (if (= kind "TU") (setq kind "CR"))
+        (if (member kind '("CR" "BL"))
+          (cond
+            ((not (numberp dip)) (setq reasons (append reasons (list "Falta el ECHADO en el campo 6 de LINE_XDATA_FIJOS para CR/BL."))))
+            ((> (abs dip) 90.0) (setq reasons (append reasons (list "ECHADO fuera de rango: debe estar entre -90 y 90 grados (+der/-izq)."))))))
         (setq key (if (eq (type name) 'STR) (strcase (vl-string-trim " \t\r\n" name)) ""))
         (cond
           ((= entityType "LWPOLYLINE")
@@ -482,7 +488,7 @@
                     (setq reasons (append reasons (list "El primer y ultimo vertice coinciden: el trazado se cierra aunque su propiedad Cerrada indique No.")))))))))
         (if reasons
           (progn (setq errors (1+ errors)) (stl:design-error entity layer handle name reasons))
-          (setq records (cons (list entity name width height points kind category) records)))))))
+          (setq records (cons (list entity name width height points kind category dip) records)))))))
   (if (> errors 0)
     (princ (strcat "\nValidacion: " (itoa (length records)) " disenos correctos y " (itoa errors)
       " invalidos. EXPORTERRORES selecciona las entidades con error.")))
@@ -510,6 +516,7 @@
       ",\"nombre\":" (stl:json-string (cadr record))
       ",\"tipo\":" (stl:json-string (nth 5 record))
       ",\"categoria\":" (stl:json-string (nth 6 record))
+      (if (member (nth 5 record) '("CR" "BL")) (strcat ",\"echado\":" (stl:coordinate (nth 7 record))) "")
       ",\"layer\":" (stl:json-string (cdr (assoc 8 (entget entity))))
       ",\"ancho\":" (stl:coordinate (nth 2 record)) ",\"alto\":" (stl:coordinate (nth 3 record))
       ",\"cerrada\":false,\"vertices\":[") stream)

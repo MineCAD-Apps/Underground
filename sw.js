@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v58-ficha-horizontal';
+const CACHE = 'visor-mina-v59-metodos-cr-bl';
 
 const PRECACHE = [
   './',
@@ -20,8 +20,8 @@ const PRECACHE = [
   './print/design-lines.js?v=30',
   './project-schedule.js',
   './project-animation.js?v=38',
-  './project-sweep.js?v=38',
-  './project-profile.js?v=33',
+  './project-sweep.js?v=59',
+  './project-profile.js?v=59',
   './print/production-data.js',
   './print/weekly-volumes.js',
   './print/weekly-grayscale.js',

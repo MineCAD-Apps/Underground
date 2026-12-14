@@ -3,7 +3,8 @@ import { projectProfile } from '../project-profile.js';
 export function groupAnnotationWorks(works) {
   const groups=new Map();
   for(const work of works){
-    const key=JSON.stringify([work.width,work.height,work.type==='CP',work.activity,work.material,work.geology,work.structure,work.notes,work.profileImage]);
+    const method=['CR','BL'].includes(work.type)?work.type:work.type==='CP'?'CP':'tunnel';
+    const key=JSON.stringify([work.width,work.height,method,['CR','BL'].includes(method)?work.dip:null,work.activity,work.material,work.geology,work.structure,work.notes,work.profileImage]);
     if(!groups.has(key))groups.set(key,{...work,names:[]});groups.get(key).names.push(work.name);
   }
   return [...groups.values()].map(group=>({...group,name:group.names.join(' / ')}));
