@@ -22,8 +22,8 @@ export function titleBlockLayout(width,height,legendWidth=(width-20)*.27,annotat
 }
 export function bottomWorkLayout(doc,cards,width,height) {
   if(cards.length!==1)return {width:0,height:TITLE_BLOCK_HEIGHT};
-  const w=Math.min(90,Math.max(52,(width-20)*.12));
-  const layout=annotationPanelLayout(doc,cards,{w,h:height*.3},{stacked:true});
+  const w=Math.min(145,Math.max(100,(width-20)*.18));
+  const layout=annotationPanelLayout(doc,cards,{w,h:height*.3},{large:true});
   return {width:w,height:Math.max(TITLE_BLOCK_HEIGHT,layout.height)};
 }
 export function legendLayout(doc, legend, width) {
@@ -100,7 +100,7 @@ function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth,
   doc.text('Fecha: '+date,rightX+2,y+18.3);doc.text('Azimuth: '+Number(azimuth.toFixed(2))+'°',x+w-2,y+18.3,{align:'right'});
   doc.setDrawColor(55);doc.line(rightX,y+19.5,x+w,y+19.5);
   wrapped(doc,scaleText,rightX+2,y+22.5,rightWidth-4,5.2,1);
-  if(bottom.width)drawAnnotationPanel(doc,cards,{x:annotationX,y,w:bottom.width,h},{stacked:true});
+  if(bottom.width)drawAnnotationPanel(doc,cards,{x:annotationX,y,w:bottom.width,h},{large:true});
 }
 function addLegendAppendix(doc, legend, data, format, width, height,legendAvailableWidth=width) {
   if (!legendLayout(doc, legend, legendAvailableWidth).overflow) return;

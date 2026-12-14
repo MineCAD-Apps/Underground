@@ -20,20 +20,20 @@ function cardMetrics(doc,work,width,scale) {
   const details=[work.activity+' · '+work.material,'Ancho '+Number(work.width).toFixed(2)+' m · Alto '+Number(work.height).toFixed(2)+' m',work.geology&&'Geología: '+work.geology,work.structure&&'Estructura: '+work.structure,work.notes&&'Observaciones: '+work.notes].filter(Boolean).flatMap(t=>doc.splitTextToSize(String(t),textWidth));
   return {work,names,details,padding,textX,height:Math.max(14*scale,names.length*1.9*scale+details.length*1.6*scale+scale)+padding*2};
 }
-function stackedCardMetrics(doc,work,width,scale) {
-  const padding=2*scale,textWidth=width-padding*2;
+function largeCardMetrics(doc,work,width,scale) {
+  const padding=2*scale,profileWidth=36*scale,textX=padding+profileWidth+4*scale,textWidth=width-textX-padding;
   doc.setFont('helvetica','bold');doc.setFontSize(8*scale);
   const names=doc.splitTextToSize(work.name,textWidth);
   doc.setFont('helvetica','normal');doc.setFontSize(7*scale);
   const details=[work.activity+' · '+work.material,'Ancho '+Number(work.width).toFixed(2)+' m · Alto '+Number(work.height).toFixed(2)+' m',work.geology&&'Geología: '+work.geology,work.structure&&'Estructura: '+work.structure,work.notes&&'Observaciones: '+work.notes].filter(Boolean).flatMap(t=>doc.splitTextToSize(String(t),textWidth));
-  return {work,names,details,padding,profileHeight:30*scale,height:padding*2+30*scale+names.length*3.2*scale+details.length*2.8*scale+scale};
+  return {work,names,details,padding,profileWidth,textX,profileHeight:30*scale,height:padding*2+Math.max(30*scale,names.length*3.2*scale+details.length*2.8*scale+scale)};
 }
-export function annotationPanelLayout(doc,works,panel,{stacked=false}={}) {
+export function annotationPanelLayout(doc,works,panel,{large=false}={}) {
   const header=5,available=panel.h-header;
   let scale=1,rows=[];
   // Reflow and reduce the whole table together; annotations never create extra pages.
   for(let attempt=0;attempt<100;attempt++){
-    rows=works.map(work=>(stacked?stackedCardMetrics:cardMetrics)(doc,work,panel.w,scale));
+    rows=works.map(work=>(large?largeCardMetrics:cardMetrics)(doc,work,panel.w,scale));
     const height=rows.reduce((sum,row)=>sum+row.height,0);
     if(height<=available)return {scale,rows,height:height+header,header};
     scale*=Math.min(.95,available/height);
@@ -59,18 +59,17 @@ function drawProfile(doc,work,box,scale,large=false){
   // jsPDF applies centered alignment before rotation, which shifts the label into the profile.
   doc.text(heightLabel,x+w+(large?5:2.8)*scale,top+h/2+doc.getTextWidth(heightLabel)/2,{angle:90});
 }
-export function drawAnnotationPanel(doc,works,panel,{stacked=false}={}){
-  const layout=annotationPanelLayout(doc,works,panel,{stacked}),s=layout.scale;
+export function drawAnnotationPanel(doc,works,panel,{large=false}={}){
+  const layout=annotationPanelLayout(doc,works,panel,{large}),s=layout.scale;
   doc.setTextColor(25);doc.setDrawColor(65);doc.setLineWidth(.15);doc.rect(panel.x,panel.y,panel.w,layout.height);
-  doc.setFont('helvetica','bold');doc.setFontSize(stacked?6.5:5.5);doc.text('SECCIONES Y DATOS DE OBRAS',panel.x+2,panel.y+3.3);
+  doc.setFont('helvetica','bold');doc.setFontSize(large?6.5:5.5);doc.text('SECCIONES Y DATOS DE OBRAS',panel.x+2,panel.y+3.3);
   let y=panel.y+layout.header;doc.line(panel.x,y,panel.x+panel.w,y);
   for(const row of layout.rows){
-    if(stacked){
-      const profileWidth=Math.min(panel.w-row.padding*2,42*s);
-      drawProfile(doc,row.work,{x:panel.x+(panel.w-profileWidth)/2,y:y+row.padding,w:profileWidth,h:row.profileHeight},s,true);
-      const textY=y+row.padding+row.profileHeight+2.5*s;
-      doc.setTextColor(25);doc.setFont('helvetica','bold');doc.setFontSize(8*s);doc.text(row.names,panel.x+panel.w/2,textY,{align:'center',lineHeightFactor:1.12});
-      doc.setFont('helvetica','normal');doc.setFontSize(7*s);doc.text(row.details,panel.x+panel.w/2,textY+row.names.length*3.2*s,{align:'center',lineHeightFactor:1.12});
+    if(large){
+      drawProfile(doc,row.work,{x:panel.x+row.padding,y:y+row.padding,w:row.profileWidth,h:row.profileHeight},s,true);
+      const x=panel.x+row.textX,textY=y+row.padding+2.5*s;
+      doc.setTextColor(25);doc.setFont('helvetica','bold');doc.setFontSize(8*s);doc.text(row.names,x,textY,{lineHeightFactor:1.12});
+      doc.setFont('helvetica','normal');doc.setFontSize(7*s);doc.text(row.details,x,textY+row.names.length*3.2*s,{lineHeightFactor:1.12});
       y+=row.height;doc.line(panel.x,y,panel.x+panel.w,y);continue;
     }
     drawProfile(doc,row.work,{x:panel.x+row.padding,y:y+row.padding,w:18*s,h:14*s},s);

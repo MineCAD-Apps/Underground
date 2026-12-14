@@ -48,7 +48,8 @@ for(const [width,height] of Object.values(PAPER)){
 }
 dimensionTexts.length=circles.length=0;
 const bottom=bottomWorkLayout(dimensionDoc,[{...cards[0],type:'CP'}],900,600);
-drawAnnotationPanel(dimensionDoc,[{...cards[0],type:'CP'}],{x:500,y:500,w:bottom.width,h:bottom.height},{stacked:true});
+drawAnnotationPanel(dimensionDoc,[{...cards[0],type:'CP'}],{x:500,y:500,w:bottom.width,h:bottom.height},{large:true});
 assert(dimensionTexts.find(t=>t.options.angle===90).size>3.5*2);
-assert(dimensionTexts.find(t=>Array.isArray(t.text)&&t.text.includes(cards[0].name)).y>circles[0].y+circles[0].r);
-console.log('PASS: ficha única apilada en el cuadro inferior, cotas mayores al doble y ancho completo disponible para las vistas.');
+assert(dimensionTexts.find(t=>Array.isArray(t.text)&&t.text.includes(cards[0].name)).x>circles[0].x+circles[0].r+5);
+assert(bottom.height<45);
+console.log('PASS: ficha única horizontal en el cuadro inferior, textos a la derecha, cotas grandes y altura reducida.');
