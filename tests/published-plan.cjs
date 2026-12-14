@@ -36,7 +36,7 @@ function cubeStl() {
   await frame.waitForFunction(()=>document.getElementById('mining-badge').textContent.includes('diciembre de 2026'),{timeout:60000});
   console.log('IMPRESION',await frame.locator('#mining-badge').textContent());
   await page.screenshot({path:path.join(root,'tests/published-santa-print.png')});
-  await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
+  await frame.click('#data'); await frame.fill('#data-company','MineCAD'); await frame.fill('#data-mine','Santa María');await frame.fill('#data-drawn','Dibujante Prueba');await frame.fill('#data-reviewed','Revisor Prueba');await frame.fill('#data-authorized','Autoriza Prueba'); await frame.selectOption('#paper','archd'); await frame.locator('#plan-data-form button[type=submit]').click();
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
   const [download]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]); await download.saveAs(path.join(root,'tests/published-santa-print.pdf'));await frame.click('#pdf-preview-back');
   await frame.click('#monochrome');await page.screenshot({path:path.join(root,'tests/published-santa-grayscale.png')});

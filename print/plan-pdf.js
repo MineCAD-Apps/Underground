@@ -15,6 +15,11 @@ export function applyMonochromePalette(doc) {
 }
 const rgb = color => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
 const name = id => id === 'plan' ? 'Vista en planta' : 'Vista longitudinal';
+export const TITLE_BLOCK_HEIGHT = 24;
+export function titleBlockLayout(width,height,legendWidth=(width-20)*.27) {
+  const x=10,w=width-20,h=TITLE_BLOCK_HEIGHT,rightWidth=w*.28,centerWidth=w-legendWidth-rightWidth;
+  return {x,y:height-10-h,w,h,legendWidth,centerX:x+legendWidth,centerWidth,rightX:x+w-rightWidth,rightWidth,plotHeight:height-10-h-6-8};
+}
 export function legendLayout(doc, legend, width) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(5.6);
   function pack(fraction, columns, availableHeight) {
@@ -22,7 +27,7 @@ export function legendLayout(doc, legend, width) {
     if (textWidth < 20) return null;
     let column = 0, y = 0; const entries = [];
     for (const item of legend) {
-      const lines = doc.splitTextToSize(item.text, textWidth), height = Math.max(3.8, lines.length * 2.22 + .8);
+      const lines = doc.splitTextToSize(item.text, textWidth), height = Math.max(3, lines.length * 2.22 + .5);
       if (y + height > availableHeight) { column++; y = 0; }
       if (column >= columns || height > availableHeight) break;
       entries.push({ item, lines, x: column * columnWidth, y }); y += height;
@@ -30,10 +35,10 @@ export function legendLayout(doc, legend, width) {
     return { legendWidth, entries, columns, overflow: entries.length < legend.length };
   }
   for (const fraction of [.27, .36, .44]) for (let columns = 1; columns <= 4; columns++) {
-    const layout = pack(fraction, columns, 30);
+    const layout = pack(fraction, columns, TITLE_BLOCK_HEIGHT - 7);
     if (layout && !layout.overflow) return layout;
   }
-  return pack(.44, Math.max(1, Math.min(4, Math.floor(((width - 20) * .44 - 6) / 29))), 26);
+  return pack(.44, Math.max(1, Math.min(4, Math.floor(((width - 20) * .44 - 6) / 29))), TITLE_BLOCK_HEIGHT - 9);
 }
 export function fitRectangle(source, box, factor) {
   const scale = factor ?? Math.min(box.w / source.width, box.h / source.height);
@@ -52,31 +57,33 @@ function wrapped(doc, text, x, y, width, size, maxLines = 2, align = 'left') {
   doc.text(lines, x, y, { align, lineHeightFactor: 1.12 });
 }
 function titleBlock(doc, data, title, legend, width, height, scaleText, azimuth) {
-  const layout = legendLayout(doc, legend, width);
-  const x = 10, y = height - 50, w = width - 20, h = 40, lw = layout.legendWidth, dx = x + lw, dw = w - lw;
-  doc.setDrawColor(55); doc.setTextColor(25); doc.setLineWidth(.2); doc.rect(x, y, w, h); doc.line(dx, y, dx, y + h);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(5.2); doc.text('LEYENDA', x + 3, y + 5);
-  for (const entry of layout.entries) {
-    const xx = x + 3 + entry.x, yy = y + 9 + entry.y;
-    legendSample(doc, entry.item, xx, yy - 1, 6);
-    doc.setTextColor(25); doc.setFont('helvetica', 'normal'); doc.setFontSize(5.6);
-    doc.text(entry.lines, xx + 8, yy, { lineHeightFactor: 1.12 });
+  const legendPack=legendLayout(doc,legend,width),block=titleBlockLayout(width,height,legendPack.legendWidth);
+  const {x,y,w,h,centerX,centerWidth,rightX,rightWidth}=block;
+  doc.setDrawColor(55);doc.setTextColor(25);doc.setLineWidth(.2);doc.rect(x,y,w,h);
+  doc.line(centerX,y,centerX,y+h);doc.line(rightX,y,rightX,y+h);
+  doc.setFont('helvetica','bold');doc.setFontSize(5.2);doc.text('LEYENDA',x+3,y+3.8);
+  for(const entry of legendPack.entries){
+    const xx=x+3+entry.x,yy=y+7+entry.y;legendSample(doc,entry.item,xx,yy-1,6);
+    doc.setTextColor(25);doc.setFont('helvetica','normal');doc.setFontSize(5.6);doc.text(entry.lines,xx+8,yy,{lineHeightFactor:1.12});
   }
-  if (layout.overflow) { doc.setFontSize(5.2); doc.text('Leyenda completa en anexo.', x + 3, y + 37); }
-  doc.setDrawColor(55); doc.setLineWidth(.2); doc.line(dx, y + 12, x + w, y + 12); doc.line(dx, y + 21, x + w, y + 21); doc.line(dx, y + 34, x + w, y + 34);
-  doc.setFont('helvetica', 'bold'); wrapped(doc, data.company, dx + dw / 2, y + 6, dw - 6, 10, 2, 'center');
-  wrapped(doc, 'Mina: ' + data.mine + ' · ' + title, dx + dw / 2, y + 16, dw - 6, 7, 2, 'center');
-  for (const [i, label, value] of [[0, 'Dibujó', data.drawn], [1, 'Revisó', data.reviewed], [2, 'Autorizó', data.authorized]]) {
-    const xx = dx + dw * i / 3;
-    if (i) doc.line(xx, y + 21, xx, y + 34);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2); doc.text(label, xx + 2, y + 24.5);
-    wrapped(doc, value, xx + 2, y + 29, dw / 3 - 4, 6.4, 2);
+  if(legendPack.overflow){doc.setFontSize(5.2);doc.text('Leyenda completa en anexo.',x+3,y+h-1.5);}
+  doc.setDrawColor(55);doc.line(centerX,y+11,rightX,y+11);
+  doc.setFont('helvetica','bold');doc.setFontSize(10);const companyWrap=doc.splitTextToSize(String(data.company||''),centerWidth-6).length>1;
+  wrapped(doc,data.company,centerX+centerWidth/2,y+(companyWrap?5.3:7.2),centerWidth-6,10,2,'center');
+  wrapped(doc,'Mina: '+data.mine+' · '+title,centerX+centerWidth/2,y+15.5,centerWidth-6,7,2,'center');
+  const labelWidth=Math.min(18,rightWidth*.24);
+  for(const [i,label,value] of [[0,'Dibujó',data.drawn],[1,'Revisó',data.reviewed],[2,'Autorizó',data.authorized]]){
+    const rowY=y+i*5;
+    doc.setFont('helvetica','normal');doc.setFontSize(5.2);doc.text(label,rightX+2,rowY+3.3);
+    doc.setFontSize(5.8);const wrap=doc.splitTextToSize(String(value||''),rightWidth-labelWidth-4).length>1;
+    wrapped(doc,value,rightX+labelWidth,rowY+(wrap?2:3.3),rightWidth-labelWidth-4,5.8,2);
+    doc.setDrawColor(55);doc.line(rightX,rowY+5,x+w,rowY+5);
   }
-  const date = data.date ? data.date.split('-').reverse().join('/') : '';
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(5.2);
-  doc.text('Fecha: ' + date, dx + 2, y + 38);
-  doc.text(scaleText, dx + dw / 2, y + 38, { align: 'center' });
-  doc.text('Azimuth: ' + Number(azimuth.toFixed(2)) + '°', dx + dw - 2, y + 38, { align: 'right' });
+  const date=data.date?data.date.split('-').reverse().join('/'):'';
+  doc.setFont('helvetica','normal');doc.setFontSize(5.2);
+  doc.text('Fecha: '+date,rightX+2,y+18.3);doc.text('Azimuth: '+Number(azimuth.toFixed(2))+'°',x+w-2,y+18.3,{align:'right'});
+  doc.setDrawColor(55);doc.line(rightX,y+19.5,x+w,y+19.5);
+  wrapped(doc,scaleText,rightX+2,y+22.5,rightWidth-4,5.2,1);
 }
 function addLegendAppendix(doc, legend, data, format, width, height) {
   if (!legendLayout(doc, legend, width).overflow) return;
@@ -205,8 +212,8 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
   const pages = mosaic || options.layout === 'combined' ? [[sources.profile, sources.plan]] : [[sources.profile], [sources.plan]];
   for (let page = 0; page < pages.length; page++) {
     if (page) doc.addPage(format, 'landscape');
-    const list = pages[page], available = height - 68, boxH = (available - (list.length - 1) * 4) / list.length;
-    const annotationsLayout = cards.length ? annotationPanel(width, height) : null;
+    const list = pages[page], available = titleBlockLayout(width,height).plotHeight, boxH = (available - (list.length - 1) * 4) / list.length;
+    const annotationsLayout = cards.length ? annotationPanel(width, height, available) : null;
     const boxes = list.map((_, i) => ({ x: 10, y: 8 + i * (boxH + 4), w: annotationsLayout?.mainWidth ?? width - 20, h: boxH }));
     const interiors = boxes.map(b => ({ x: b.x + 3, y: b.y + 8, w: b.w - 6, h: b.h - 18 }));
     const factor = Math.min(...list.map((source, i) => Math.min(interiors[i].w / source.width, interiors[i].h / source.height)));

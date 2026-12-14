@@ -58,7 +58,7 @@ function cubeStl() {
   const profile=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=100;canvas.height=80;const c=canvas.getContext('2d');c.fillStyle='#ffffff';c.fillRect(0,0,100,80);c.strokeStyle='#ff0000';c.lineWidth=5;c.strokeRect(10,10,80,60);c.fillStyle='#3366ff';c.fillRect(50,10,10,60);return canvas.toDataURL('image/png').split(',')[1];});
   await annotation.locator('input[type=file]').setInputFiles({name:'perfil.png',mimeType:'image/png',buffer:Buffer.from(profile,'base64')});await annotation.locator('img').waitFor({state:'visible'});
   await frame.locator('#annotations-form button[type=submit]').click();await frame.click('#annotations');assert.equal(await annotation.locator('[data-field="geology"]').inputValue(),'Veta de prueba');await frame.click('#annotations-cancel');
-  await frame.click('#data');await frame.fill('#data-company','Prueba MineCAD');await frame.fill('#data-mine','Santa María');await frame.selectOption('#paper','archd');await frame.locator('#plan-data-form button[type=submit]').click();
+  await frame.click('#data');await frame.fill('#data-company','Prueba MineCAD');await frame.fill('#data-mine','Santa María');await frame.fill('#data-drawn','Dibujante Prueba');await frame.fill('#data-reviewed','Revisor Prueba');await frame.fill('#data-authorized','Autoriza Prueba');await frame.selectOption('#paper','archd');await frame.locator('#plan-data-form button[type=submit]').click();
   let downloaded=0;page.on('download',()=>downloaded++);
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
   assert.equal(downloaded,0);assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'1 / 1');

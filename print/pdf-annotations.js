@@ -8,9 +8,9 @@ export function groupAnnotationWorks(works) {
   }
   return [...groups.values()].map(group=>({...group,name:group.names.join(' / ')}));
 }
-export function annotationPanel(pageWidth,pageHeight) {
+export function annotationPanel(pageWidth,pageHeight,availableHeight=pageHeight-48) {
   const w=Math.min(110,Math.max(42,(pageWidth-20)*.12)),gap=4;
-  return {mainWidth:pageWidth-20-w-gap,panel:{x:pageWidth-10-w,y:8,w,h:pageHeight-68}};
+  return {mainWidth:pageWidth-20-w-gap,panel:{x:pageWidth-10-w,y:8,w,h:availableHeight}};
 }
 function cardMetrics(doc,work,width,scale) {
   const padding=1.4*scale,textX=22*scale,textWidth=width-textX-padding;
