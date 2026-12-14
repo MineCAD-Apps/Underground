@@ -26,7 +26,7 @@ const views = ['plan', 'profile'].map(id => {
 const mining = createMiningPlan({ THREE, getOrigin: () => originCAD, invalidate });
 let cadSession = null;
 const topography = createTopography({ THREE, getOrigin: () => originCAD });
-const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getVolumeScene: () => mining.volumes.scene, getTopography: () => topography.snapshot(),
+const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getTopography: () => topography.snapshot(),
   getMonochrome: () => monochrome,
   getAzimuth: () => azimuth, setStatus: text => { el('status').textContent = text; }, invalidate });
 function drawGrid(view) {
@@ -59,7 +59,7 @@ function requestDraw() {
     if (receiving) return;
     try {
       for (const view of views) if (view.dirty) {
-        orient(view); view.renderer.draw(monochrome ? models.map(m => ({ ...m, color: 0 })) : models, view.camera, monochrome ? 0xffffff : background, view.dragging || view.interacting || dividing ? 1 : 2, monochrome ? null : mining.volumes.scene); drawGrid(view); view.dirty = false;
+        orient(view); view.renderer.draw(monochrome ? models.map(m => ({ ...m, color: 0 })) : models, view.camera, monochrome ? 0xffffff : background, view.dragging || view.interacting || dividing ? 1 : 2); drawGrid(view); view.dirty = false;
       }
     } catch (error) { el('status').textContent = 'Error al dibujar siluetas: ' + error.message; }
   });

@@ -20,8 +20,8 @@ export function createMiningPlan({ THREE, getOrigin, invalidate, occludeVolumes 
     },
     draw(view, ctx, light = false, monochrome = false) {
       if (!current) return;
-      const projected = projectMiningPlan(THREE, current.segments, view.camera, getOrigin(), view.width, view.height);
-      if (monochrome) drawMiningPlan(ctx, projected, true, weeklyGrayPalette(current.legend));
+      const projected = projectMiningPlan(THREE, current.segments, view.camera, getOrigin(), view.width, view.height, 'floor', view.id);
+      drawMiningPlan(ctx, projected, monochrome, weeklyGrayPalette(current.legend));
       for (const record of records) if (record.enabled && record.labels) drawWeeklyDates(ctx, weeklyAnchors(THREE, record.plan, getOrigin()), view.camera, view.width, view.height, light, monochrome);
       ctx.save(); ctx.font = WEEK_DATE_STYLE.pixels + 'px Arial';
       const dateObstacles = dateLabelObstacles(records.filter(r => r.enabled && r.labels).flatMap(r => weeklyAnchors(THREE, r.plan, getOrigin())), view.camera, view.width, view.height, text => ctx.measureText(text).width, WEEK_DATE_STYLE.pixels, WEEK_DATE_STYLE.offset);

@@ -1,3 +1,4 @@
+import { projectProfile } from '../project-profile.js';
 import { weeklyGrayPalette, grayHex } from './weekly-grayscale.js';
 export const WEEK_COLORS = [0x15b8e8, 0xef9b24, 0xa967dd, 0x32b879, 0xed5977, 0xb9aa38];
 export const workKey = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
@@ -83,19 +84,13 @@ export function buildMonthlyPlan(days, lines, month, periods = []) {
     for (const item of legend) {
       const metres = group.weeks.get(item.week) || 0;
       const end = Math.min(available, station + metres);
-      for (const [a, b] of sliceLine(line.points, station, end)) segments.push({ a, b, width: line.width, height: line.height, color: item.color, pattern: item.pattern, week: item.week, name: group.name });
+      for (const [a, b] of sliceLine(line.points, station, end)) segments.push({ a, b, type: line.type, width: line.width, height: line.height, color: item.color, pattern: item.pattern, week: item.week, name: group.name });
       shown += Math.max(0, end - station); station += metres;
     }
     if (total > available + .001) warnings.push(group.name + ': plan ' + total.toFixed(2) + ' m; línea ' + available.toFixed(2) + ' m. Se muestra hasta su final.');
   }
   works.sort((a, b) => a.number - b.number);
   return { month, title: month ? 'Plan de minado · ' + monthTitle(month) : '', legend, works, segments, warnings, matched, requested, shown };
-}
-function convexHull(points) {
-  const sorted = points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const half = values => { const h = []; for (const p of values) { while (h.length > 1 && cross(h.at(-2), h.at(-1), p) <= 1e-8) h.pop(); h.push(p); } return h; };
-  return [...half(sorted).slice(0, -1), ...half([...sorted].reverse()).slice(0, -1)];
 }
 function clipPolygon(points, width, height) {
   for (const [axis, limit, sign] of [[0, 0, 1], [0, width, -1], [1, 0, 1], [1, height, -1]]) {
@@ -110,25 +105,55 @@ function clipPolygon(points, width, height) {
   }
   return points;
 }
-export function projectMiningPlan(THREE, segments, camera, origin, width, height, elevation = 'floor') {
-  const groups = new Map(), p = new THREE.Vector3();
-  for (const segment of segments) {
-    const a = new THREE.Vector3(...segment.a), b = new THREE.Vector3(...segment.b), tangent = b.clone().sub(a).normalize();
-    let side = new THREE.Vector3(-tangent.y, tangent.x, 0);
-    if (side.lengthSq() < 1e-10) side.set(1, 0, 0); else side.normalize();
-    const vertical = new THREE.Vector3().crossVectors(tangent, side).normalize();
-    const corners = [];
-    for (const end of [a, b]) for (const x of [-.5, .5]) for (const z of (elevation === 'center' ? [-.5, .5] : [0, 1])) {
-      p.copy(end).addScaledVector(side, x * segment.width).addScaledVector(vertical, z * segment.height).sub(origin);
-      p.set(p.x, p.z, -p.y).project(camera);
-      corners.push([(p.x + 1) * width / 2, (1 - p.y) * height / 2]);
-    }
-    const polygon = clipPolygon(convexHull(corners), width, height);
-    if (polygon.length < 3) continue;
-    if (!groups.has(segment.week)) groups.set(segment.week, { week: segment.week, color: segment.color, pattern: segment.pattern || 0, polygons: [] });
-    groups.get(segment.week).polygons.push(polygon);
+export function projectMiningPlan(THREE, segments, camera, origin, width, height, elevation = 'floor', viewId = 'plan') {
+  const groups=new Map(),works=new Map(),point=new THREE.Vector3();
+  const pixelsPerMetre=height*(camera.zoom||1)/(camera.top-camera.bottom);
+  const project=coordinates=>{point.set(...coordinates).sub(origin);point.set(point.x,point.z,-point.y).project(camera);return [(point.x+1)*width/2,(1-point.y)*height/2];};
+  for(const segment of segments){
+    if(!works.has(segment.name))works.set(segment.name,[]);
+    const a=project(segment.a),b=project(segment.b),dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    let normal=length>1e-8?[dy/length,-dx/length]:null;
+    if(normal && viewId!=='plan' && segment.type!=='CP' && (normal[1]>1e-8 || (Math.abs(normal[1])<1e-8 && normal[0]<0)))normal=normal.map(v=>-v);
+    const centered=viewId==='plan'||segment.type==='CP'||elevation==='center';
+    const size=(viewId==='plan'||segment.type==='CP'?segment.width:segment.height)*pixelsPerMetre;
+    works.get(segment.name).push({segment,a,b,length,normal,low:centered?-size/2:0,high:centered?size/2:size});
   }
-  return [...groups.values()];
+  function add(piece,polygon){
+    polygon=clipPolygon(polygon,width,height);if(polygon.length<3)return;
+    const s=piece.segment;
+    if(!groups.has(s.week))groups.set(s.week,{week:s.week,color:s.color,pattern:s.pattern||0,polygons:[],edges:new Map()});
+    const group=groups.get(s.week);group.polygons.push(polygon);
+    // Cancel only internal joins of this work and week, leaving true weekly boundaries.
+    for(let i=0;i<polygon.length;i++){
+      const a=polygon[i],b=polygon[(i+1)%polygon.length],key=s.name+'|'+[a,b].map(p=>p.map(v=>v.toFixed(5)).join(',')).sort().join('|');
+      const edge=group.edges.get(key);if(edge)edge.count++;else group.edges.set(key,{a,b,count:1});
+    }
+  }
+  const connected=(left,right)=>left&&right&&Math.hypot(...left.segment.b.map((v,i)=>v-right.segment.a[i]))<1e-5;
+  const join=(a,b,offset)=>{
+    if(!a||!b||!a.normal||!b.normal)return (a?.normal||b?.normal||[0,-1]).map(v=>v*offset);
+    const n=a.normal.map((v,i)=>v+b.normal[i]),den=n[0]*b.normal[0]+n[1]*b.normal[1];
+    if(den<.1)return b.normal.map(v=>v*offset);
+    const result=n.map(v=>v*offset/den),length=Math.hypot(...result),limit=Math.abs(offset)*4;
+    return length>limit&&length>0?result.map(v=>v*limit/length):result;
+  };
+  for(const pieces of works.values()){
+    if(pieces.every(p=>!p.normal)){
+      // An end-on work has a cross-section, not an invented length for hidden advances.
+      for(const piece of pieces){
+        const s=piece.segment,profile=viewId==='plan'&&s.type!=='CP'?[{u:-s.width/2,v:-s.width/2},{u:s.width/2,v:-s.width/2},{u:s.width/2,v:s.width/2},{u:-s.width/2,v:s.width/2}]:projectProfile(s);
+        add(piece,profile.map(p=>[piece.a[0]+p.u*pixelsPerMetre,piece.a[1]-p.v*pixelsPerMetre]));
+      }
+      continue;
+    }
+    for(let i=0;i<pieces.length;i++){
+      const p=pieces[i];if(!p.normal)continue;
+      const previous=connected(pieces[i-1],p)?pieces[i-1]:null,next=connected(p,pieces[i+1])?pieces[i+1]:null;
+      const at=(point,offset,first)=>{const vector=first?join(previous,p,offset):join(p,next,offset);return point.map((v,k)=>v+vector[k]);};
+      add(p,[at(p.a,p.low,true),at(p.b,p.low,false),at(p.b,p.high,false),at(p.a,p.high,true)]);
+    }
+  }
+  return [...groups.values()].map(({edges,...group})=>({...group,boundaries:[...edges.values()].filter(e=>e.count===1).map(e=>[e.a,e.b])}));
 }
 // Clip diagonal hatch lines to the union of projected prisms. Shared by screen and PDF.
 export function hatchLines(polygons, spacing = 7) {
@@ -161,15 +186,11 @@ export function hatchPatternLines(polygons, spacing, pattern = 0) {
   });
 }
 export function drawMiningPlan(ctx, projected, monochrome = false, shades = weeklyGrayPalette(projected)) {
-  ctx.save();
-  for (const group of [...projected].sort((a,b) => String(a.week).localeCompare(String(b.week)))) {
-    ctx.fillStyle = ctx.strokeStyle = monochrome ? grayHex(shades.get(group.week) ?? 145) : '#' + group.color.toString(16).padStart(6, '0');
-    ctx.beginPath();
-    for (const polygon of group.polygons) { ctx.moveTo(...polygon[0]); polygon.slice(1).forEach(p => ctx.lineTo(...p)); ctx.closePath(); }
-    if (monochrome) { ctx.globalAlpha = 1; ctx.fill(); continue; }
-    ctx.globalAlpha = .16; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
-    const lines = hatchLines(group.polygons);
-    ctx.beginPath(); for (const [a, b] of lines) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.stroke();
+  ctx.save();ctx.globalAlpha=1;
+  for(const group of [...projected].sort((a,b)=>String(a.week).localeCompare(String(b.week)))){
+    ctx.fillStyle=monochrome?grayHex(shades.get(group.week)??145):'#'+group.color.toString(16).padStart(6,'0');
+    ctx.beginPath();for(const polygon of group.polygons){ctx.moveTo(...polygon[0]);polygon.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();}ctx.fill();
   }
-  ctx.restore();
+  ctx.strokeStyle=monochrome?'#222222':'#334155';ctx.lineWidth=.65;ctx.beginPath();let hasBoundary=false;
+  for(const group of projected)for(const [a,b] of group.boundaries||[]){ctx.moveTo(...a);ctx.lineTo(...b);hasBoundary=true;}if(hasBoundary)ctx.stroke();ctx.restore();
 }

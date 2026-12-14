@@ -135,21 +135,23 @@ function legendSample(doc, item, x, y, width) {
   if (item.monochrome) doc.setFillColor(item.grayShade ?? 0); else doc.setFillColor(...rgb(item.color));
   doc.rect(x, y - 1, width, 2, 'F');
 }
-function miningGrayscale(doc, THREE, mining, source, origin, rect) {
+function miningPlanBands(doc, THREE, mining, source, origin, rect, monochrome) {
   if (!mining?.segments.length) return;
   const shades = weeklyGrayPalette(mining.legend);
-  const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation).sort((a,b) => a.week.localeCompare(b.week));
+  const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation, source.id).sort((a,b) => a.week.localeCompare(b.week));
   for (const group of projected) {
-    doc.setFillColor(shades.get(group.week) ?? 145);
+    if(monochrome)doc.setFillColor(shades.get(group.week) ?? 145);else doc.setFillColor(...rgb(group.color));
     for (const polygon of group.polygons) {
       const points = polygon.map(p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height]);
       doc.lines(points.slice(1).map((p,i) => [p[0]-points[i][0], p[1]-points[i][1]]), points[0][0], points[0][1], [1,1], 'F', true);
     }
   }
+  doc.setDrawColor(45);doc.setLineWidth(.12);
+  for(const group of projected)for(const [a,b] of group.boundaries||[])doc.line(rect.x+a[0]*rect.w/source.width,rect.y+a[1]*rect.h/source.height,rect.x+b[0]*rect.w/source.width,rect.y+b[1]*rect.h/source.height);
 }
 function workMarkers(doc, THREE, mining, source, origin, rect) {
   if (!mining?.works?.length || source.id !== 'plan') return;
-  const obstacles = projectMiningPlan(THREE, mining.segments, source.camera, origin, rect.w, rect.h, mining.elevation).flatMap(group => group.polygons);
+  const obstacles = projectMiningPlan(THREE, mining.segments, source.camera, origin, rect.w, rect.h, mining.elevation, source.id).flatMap(group => group.polygons);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
   if (mining.labels || mining.labelPlans?.length) obstacles.push(...dateLabelObstacles((mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation)), source.camera, rect.w, rect.h, text => doc.getTextWidth(text), WEEK_DATE_STYLE.pdfPoints * 25.4 / 72, 1));
   doc.setFont('helvetica', 'bold'); doc.setFontSize(6.5);
@@ -238,7 +240,7 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
         for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
       }
       if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
-      if (options.monochrome) miningGrayscale(doc, THREE, mining, source, origin, rect);
+      miningPlanBands(doc, THREE, mining, source, origin, rect, options.monochrome);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
         for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {

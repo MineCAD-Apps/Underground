@@ -3,7 +3,7 @@ import { createAnnotationsEditor, printAnnotations } from './work-annotations.js
 import { createPdfPreview } from './pdf-preview.js';
 import { createLegendEditor } from './legend-editor.js';
 
-export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth, getMining = () => null, getVolumeScene = () => null, getTopography = () => [], getMonochrome = () => false, setStatus, invalidate }) {
+export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth, getMining = () => null, getTopography = () => [], getMonochrome = () => false, setStatus, invalidate }) {
   const el = id => document.getElementById(id), dialog = el('plan-data');
   const fields = ['company', 'mine', 'drawn', 'reviewed', 'authorized', 'date'];
   const legendEditor = createLegendEditor();
@@ -64,10 +64,10 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
           const scale = Math.min(rect.w * 200 / 25.4 / source.width, 2600 / source.width, 2600 / source.height);
           const w = Math.max(1, Math.round(source.width * scale)), h = Math.max(1, Math.round(source.height * scale));
           try {
-            source.renderer.resize(w, h); source.renderer.draw(printModels, source.camera, 0xffffff, 2, monochrome ? null : getVolumeScene());
+            source.renderer.resize(w, h); source.renderer.draw(printModels, source.camera, 0xffffff, 2);
             return source.canvas.toDataURL('image/png');
           } finally {
-            source.renderer.resize(source.width, source.height); source.renderer.draw(monochrome ? printModels : models, source.camera, getBackground(), 2, monochrome ? null : getVolumeScene());
+            source.renderer.resize(source.width, source.height); source.renderer.draw(monochrome ? printModels : models, source.camera, getBackground(), 2);
           }
         }
       });
