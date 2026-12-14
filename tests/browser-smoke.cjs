@@ -62,6 +62,17 @@ function cubeStl() {
   let downloaded=0;page.on('download',()=>downloaded++);
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
   assert.equal(downloaded,0);assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'1 / 1');
+  await frame.evaluate(()=>{
+    window.__printed=[];
+    new MutationObserver(()=>{
+      const f=document.getElementById('pdf-print-frame');
+      if(f&&!f.dataset.testPrint){f.dataset.testPrint='true';f.contentWindow.print=()=>{window.__printed.push({pages:f.contentDocument.querySelectorAll('canvas').length,size:f.contentDocument.querySelector('style').textContent});f.contentWindow.dispatchEvent(new Event('afterprint'));};}
+    }).observe(document.body,{childList:true});
+  });
+  await frame.click('#pdf-preview-print');await frame.waitForFunction(()=>window.__printed.length===1);
+  assert.equal(await frame.evaluate(()=>window.__printed[0].pages),1);
+  assert((await frame.evaluate(()=>window.__printed[0].size)).includes('@page sheet1{size:'));
+  assert.equal(await frame.locator('#pdf-print-frame').count(),0);
   assert(await frame.locator('#pdf-preview-canvas').evaluate(c=>c.width>200&&c.height>100&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4!==3&&v<150)));
   await page.screenshot({path:path.join(root,'tests/pdf-preview-fit.png')});
   await frame.selectOption('#pdf-preview-zoom','200');await frame.waitForFunction(()=>document.getElementById('pdf-preview-status').textContent.includes('200%'));
@@ -79,6 +90,8 @@ function cubeStl() {
   await frame.click('#monochrome');await frame.click('#data');await frame.selectOption('#pdf-layout','mosaic');await frame.locator('#plan-data-form button[type=submit]').click();
   await frame.click('#export-pdf');await frame.waitForFunction(()=>!document.getElementById('pdf-preview-download').disabled);
   assert.equal(downloaded,1);assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'1 / 4');
+  await frame.click('#pdf-preview-print');await frame.waitForFunction(()=>window.__printed.length===2);
+  assert.equal(await frame.evaluate(()=>window.__printed[1].pages),4);
   await frame.click('#pdf-preview-next');await frame.waitForFunction(()=>document.getElementById('pdf-preview-status').textContent.startsWith('Página 2 de 4'));
   assert.equal(await frame.locator('#pdf-preview-pages').textContent(),'2 / 4');
   const [mosaic]=await Promise.all([page.waitForEvent('download'),frame.click('#pdf-preview-download')]);await mosaic.saveAs(path.join(root,'tests/production-tree-mosaic.pdf'));await frame.click('#pdf-preview-back');

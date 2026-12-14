@@ -14,6 +14,40 @@ export function previewZoomPercent(current, deltaY, deltaMode = 0) {
 export function createPdfPreview({ save, setStatus }) {
   const el = id => window.document.getElementById(id), dialog = el('pdf-preview'), body = el('pdf-preview-body'), canvas = el('pdf-preview-canvas');
   let pdfDocument = null, loading = null, renderTask = null, source = null, pageNumber = 1, generation = 0, renderGeneration = 0, currentPercent = 100, dragging = null;
+  let printing = false, printFrame = null;
+  async function print() {
+    if (!pdfDocument || printing) return;
+    const doc = pdfDocument, token = generation;
+    printing = true; el('pdf-preview-print').disabled = true;
+    printFrame?.remove();
+    const frame = window.document.createElement('iframe'); printFrame = frame;
+    frame.id = 'pdf-print-frame'; frame.title = 'Documento para imprimir';
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0';
+    window.document.body.append(frame);
+    const target = frame.contentDocument, style = target.createElement('style');
+    target.title = source.filename;
+    style.textContent = 'html,body{margin:0;padding:0}canvas{display:block;break-after:page}canvas:last-child{break-after:auto}';
+    target.head.append(style);
+    try {
+      for (let number = 1; number <= doc.numPages; number++) {
+        el('pdf-preview-status').textContent = 'Preparando impresión: ' + number + ' / ' + doc.numPages;
+        const page = await doc.getPage(number);
+        if (token !== generation) return;
+        const natural = page.getViewport({scale:1}), scale = Math.min(150/72, Math.sqrt(20000000/(natural.width*natural.height)));
+        const view = page.getViewport({scale}), sheet = target.createElement('canvas');
+        sheet.width = Math.ceil(view.width); sheet.height = Math.ceil(view.height);
+        sheet.style.cssText = 'page:sheet' + number + ';width:' + natural.width/72 + 'in;height:' + natural.height/72 + 'in';
+        style.textContent += '@page sheet' + number + '{size:' + natural.width/72 + 'in ' + natural.height/72 + 'in;margin:0}';
+        target.body.append(sheet);
+        await page.render({canvasContext:sheet.getContext('2d'),viewport:view,background:'#ffffff',intent:'print'}).promise;
+        if (token !== generation) return;
+      }
+      frame.contentWindow.addEventListener('afterprint', () => { frame.remove(); if (printFrame === frame) printFrame = null; }, {once:true});
+      frame.contentWindow.focus(); frame.contentWindow.print();
+      el('pdf-preview-status').textContent = 'Impresión preparada. Selecciona el papel y escala 100 % en el diálogo de impresión.';
+    } catch (error) { frame.remove(); if (token === generation) report(error); }
+    finally { printing = false; if (token === generation) el('pdf-preview-print').disabled = !pdfDocument; }
+  }
   function buttons() {
     el('pdf-preview-prev').disabled = !pdfDocument || pageNumber <= 1;
     el('pdf-preview-next').disabled = !pdfDocument || pageNumber >= pdfDocument.numPages;
@@ -43,19 +77,21 @@ export function createPdfPreview({ save, setStatus }) {
       await task.promise;
       if (token !== renderGeneration || doc !== pdfDocument) return;
       el('pdf-preview-status').textContent = 'Página ' + number + ' de ' + doc.numPages + ' · ' + Number((scale * 72 / 96 * 100).toFixed(1)) + '%';
-      canvas.hidden = false; el('pdf-preview-download').disabled = false; setStatus('Vista preliminar lista para revisar.');
+      canvas.hidden = false; el('pdf-preview-download').disabled = false; el('pdf-preview-print').disabled = printing; setStatus('Vista preliminar lista para revisar.');
     } catch (error) { if (error.name !== 'RenderingCancelledException' && token === renderGeneration) throw error; }
     finally { if (renderTask === task) renderTask = null; }
   }
   function report(error) { if (dialog.open) { el('pdf-preview-status').textContent = 'No se pudo mostrar la página: ' + error.message; setStatus('No se pudo preparar la vista preliminar.'); } }
   function dispose() {
     generation++; renderGeneration++; source = null; clearTimeout(timer);
+    printFrame?.remove(); printFrame = null;
     if (dragging && body.hasPointerCapture(dragging.id)) body.releasePointerCapture(dragging.id);
     dragging = null; body.classList.remove('dragging');
     if (renderTask) { renderTask.cancel(); renderTask = null; }
     const task = loading; loading = null; pdfDocument = null; task?.destroy().catch(() => {});
     canvas.width = canvas.height = 1; canvas.hidden = true; buttons();
     el('pdf-preview-download').disabled = true;
+    el('pdf-preview-print').disabled = true;
   }
   function close() { dispose(); if (dialog.open) dialog.close(); }
   dialog.addEventListener('close', () => { if (!dialog.open) dispose(); });
@@ -84,6 +120,7 @@ export function createPdfPreview({ save, setStatus }) {
   body.addEventListener('pointermove', event => { if (dragging?.id === event.pointerId) { body.scrollLeft = dragging.left + dragging.x - event.clientX;body.scrollTop = dragging.top + dragging.y - event.clientY; } });
   for (const name of ['pointerup','pointercancel','lostpointercapture']) body.addEventListener(name,event=>{ if (dragging?.id === event.pointerId) { if (body.hasPointerCapture(event.pointerId)) body.releasePointerCapture(event.pointerId);dragging=null;body.classList.remove('dragging'); } });
   el('pdf-preview-download').onclick = () => { if (source) save(source.bytes, source.filename); };
+  el('pdf-preview-print').onclick = print;
   let timer;
   new ResizeObserver(() => { clearTimeout(timer); if (dialog.open && pdfDocument && el('pdf-preview-zoom').value === 'fit') timer = setTimeout(() => render().catch(report), 100); }).observe(body);
   return {

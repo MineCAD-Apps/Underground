@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v55-planos-semanas-planas';
+const CACHE = 'visor-mina-v56-imprimir-pdf';
 
 const PRECACHE = [
   './',
