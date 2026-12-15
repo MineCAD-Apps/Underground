@@ -30,8 +30,9 @@ export function savedScenarioWorkbook(scenario,works,filename){
   }
   const activities=works.filter(w=>Object.hasOwn(scenario.works||{},w.id)).map(work=>{
     const range=ranges.get(work.id);
+    const source=typeof scenario.sourceScheduleSignature==='string'&&scenario.sourceScheduleSignature===scenario.levelingSource?scenario.sourceSchedule?.find(row=>row.workId===work.id):null;
     const predecessors=(scenario.projectDependencies||[]).filter(d=>d.successor===work.id).map(d=>['proportional','next-week'].includes(d.mode)?{id:d.predecessor,type:'FS',mode:d.mode}:{id:null,type:'unknown',text:d.predecessor+' ('+d.mode+')'});
-    return {...work,quantity:Number(scenario.works[work.id]?.quantity)||undefined,start:range?scenarioDate(range.start):null,end:range?scenarioDate(range.end-EPS*10):null,predecessors,rule:predecessors.map(p=>p.id+' ('+(p.mode==='next-week'?'semana siguiente':'al terminar')+')').join('; ')};
+    return {...work,method:work.method||scenario.miningMethods?.[work.id]||'',quantity:Number(scenario.works[work.id]?.quantity)||undefined,start:source?.start||(range?scenarioDate(range.start):null),end:source?.end||(range?scenarioDate(range.end-EPS*10):null),predecessors,rule:predecessors.map(p=>p.id+' ('+(p.mode==='next-week'?'semana siguiente':'al terminar')+')').join('; ')};
   });
   return {filename,format:'saved-scenario',activities,days:[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),quantities:[...quantities.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),omittedTonnes:activities.filter(a=>a.unit!=='m').length,scenario:{id:scenario.id,name:scenario.name,mineId:scenario.mineId}};
 }

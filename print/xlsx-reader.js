@@ -1,4 +1,4 @@
-import { savedScenarioWorkbook } from './saved-scenario.js?v=60';
+import { savedScenarioWorkbook } from './saved-scenario.js?v=61';
 const decoder = new TextDecoder();
 const local = (root, name) => [...root.getElementsByTagNameNS('*', name)];
 const column = cell => (cell.getAttribute('r') || '').replace(/\d+$/, '');
@@ -83,7 +83,7 @@ export async function readMiningWorkbook(file, options = {}) {
     const catalog=await readRows(project),workHeader=catalog.find(r=>['ID','Obra','Tipo','Unidad'].every(label=>[...r.cells.values()].some(c=>value(c).trim()===label)));
     if(!workHeader)throw Error('El proyecto necesita ID, Obra, Tipo y Unidad.');
     const workCols=new Map([...workHeader.cells].map(([col,c])=>[value(c).trim(),col]));
-    const works=catalog.filter(r=>r.number>workHeader.number&&value(r.cells.get(workCols.get('ID'))).trim()).map(r=>{const get=label=>value(r.cells.get(workCols.get(label))).trim();return {id:get('ID'),name:get('Obra'),type:get('Tipo'),unit:get('Unidad').toLowerCase()};});
+    const works=catalog.filter(r=>r.number>workHeader.number&&value(r.cells.get(workCols.get('ID'))).trim()).map(r=>{const get=label=>value(r.cells.get(workCols.get(label))).trim(),method=(get('Método de minado')||get('Comentarios de origen')).toUpperCase();return {id:get('ID'),name:get('Obra'),type:get('Tipo'),method:['CR','BL'].includes(method)?method:'',unit:get('Unidad').toLowerCase()};});
     return savedScenarioWorkbook(scenario,works,file.name);
   }
   if (options.annual) {

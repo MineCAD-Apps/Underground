@@ -39,3 +39,8 @@ animation.setWorkVisible('CAD123',true);assert.equal(animation.group.children[0]
 animation.setWorkOpacity('CAD123',.43);assert.equal(animation.group.children[0].material.opacity,.43);assert.equal(animation.group.children[2].material.opacity,.28);assert.equal(animation.group.children[0].geometry.uuid,identity);
 animation.setAllVisible(false);assert.equal(animation.bounds(new THREE.Box3()),false);animation.setTime(0,true);assert(animation.group.children.every(m=>!m.visible));animation.setAllVisible(true);assert.equal(animation.group.children[0].visible,true);animation.clear();
 console.log('PASS: filtros individuales y de categoría persisten durante animación, con opacidad y tapas independientes.');
+const crLine={...line,name:'Rebaje CR',type:'CR',dip:45},crBook={activities:[{id:'CR',name:'Rebaje CR',method:'CR',unit:'t',quantity:100}],days:[],quantities:[{id:'CR',unit:'t',date:'2026-12-01',quantity:100}]};
+const crReview=reviewProjects(crBook,[crLine]);assert.equal(crReview.ready.length,1);animation.prepare(crReview,new THREE.Vector3(428800,2984000,1790));
+let crShader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <clipping_planes_fragment>'};animation.group.children[0].material.onBeforeCompile(crShader);animation.setTime(dayNumber('2026-12-01')+.5);assert.equal(crShader.uniforms.projectAdvance.value,5);animation.clear();
+const wrongMethod=reviewProjects(crBook,[{...crLine,type:'R'}]);assert.equal(wrongMethod.tasks[0].status,'metodo');animation.prepare(wrongMethod,new THREE.Vector3());assert.equal(animation.meshCount,0);
+console.log('PASS: CR en toneladas avanza proporcionalmente sobre su línea y se diagnostica un método incompatible con los Xdata.');

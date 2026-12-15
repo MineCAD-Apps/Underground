@@ -9,7 +9,7 @@ export function createProjectAnimation(THREE,sceneGroup) {
   return {group,clear,
     prepare(review,origin){
       clear();
-      for(const task of [...review.tasks,...review.extra.map(line=>({id:'extra-'+line.id,line,events:[]}))].filter(t=>t.line && !t.line.closed && t.line.points.length>1 && t.line.width>0 && t.line.height>0 && Number.isFinite(t.line.width) && Number.isFinite(t.line.height))){
+      for(const task of [...review.tasks,...review.extra.map(line=>({id:'extra-'+line.id,line,events:[]}))].filter(t=>!['metodo','par_bl'].includes(t.status)&&t.line && !t.line.closed && t.line.points.length>1 && t.line.width>0 && t.line.height>0 && Number.isFinite(t.line.width) && Number.isFinite(t.line.height))){
         const line=task.line;
         if(line.type==='BL'){
           const geometry=createBlastHoleGeometry(THREE,line,origin);if(!geometry)continue;
@@ -40,7 +40,7 @@ export function createProjectAnimation(THREE,sceneGroup) {
     setTime(time,complete=false){
       for(const e of entries){e.complete=complete;
         if(e.blastHole){const total=e.task.targetQuantity||e.task.total||e.task.events.reduce((sum,event)=>sum+event.metres,0);const progress=complete?1:total>0?Math.max(0,Math.min(1,distanceAt(e.task.events,time)/total)):0;e.last=progress;e.advance.value=progress;show(e);continue;}
-        const metres=complete?e.length:Math.min(e.length,distanceAt(e.task.events,time));if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
+        const quantity=distanceAt(e.task.events,time),metres=complete?e.length:e.task.quantityProgress?e.length*Math.max(0,Math.min(1,e.task.targetQuantity>0?quantity/e.task.targetQuantity:0)):Math.min(e.length,quantity);if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
         let lo=0,hi=e.pieces.length;while(lo<hi){const mid=(lo+hi)>>1;if(e.pieces[mid].end<metres)lo=mid+1;else hi=mid;}const index=Math.min(lo,e.pieces.length-1),piece=e.pieces[index];
         e.mesh.geometry.setDrawRange(0,piece?.drawEnd||0);
         if(piece&&!complete&&metres>0&&metres<e.length){

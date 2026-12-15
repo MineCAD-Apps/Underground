@@ -10,6 +10,11 @@ assert.equal(book.activities[1].end,'2026-11-10');assert.equal(book.activities[1
 assert.equal(book.days.reduce((s,d)=>s+d.metres,0),12,'Do not convert tonnes to metres');
 assert.equal(book.quantities.length,1);assert.equal(book.quantities[0].quantity,100);assert.equal(book.quantities[0].unit,'t');
 assert.equal(book.activities[1].quantity,100);
+const signed={...scenario,miningMethods:{B:'CR'},sourceSchedule:[{workId:'A',start:'2026-11-08',end:'2026-11-11'}]};
+signed.levelingSource=JSON.stringify({rates:signed.rates,pauses:signed.pauses,works:signed.works,capacities:signed.capacities,dependencies:signed.projectDependencies});signed.sourceScheduleSignature=signed.levelingSource;
+const reference=savedScenarioWorkbook(signed,works,'base.xlsx');
+assert.equal(reference.activities[0].start,'2026-11-08');assert.equal(reference.activities[0].end,'2026-11-11');assert.equal(reference.activities[1].method,'CR');
+assert.equal(savedScenarioWorkbook({...signed,sourceScheduleSignature:'old'},works,'base.xlsx').activities[0].start,'2026-11-07','Una programación nueva no reutiliza fechas de referencia antiguas');
 assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[]},works,'x.xlsx'),/programación/);
 assert.throws(()=>savedScenarioWorkbook({...scenario,leveledSegments:[{workId:'missing',start:1,end:2,quantity:1}]},works,'x.xlsx'),/no está/);
 assert.throws(()=>savedScenarioWorkbook({...scenario,levelingSource:'{"works":{}}'},works,'x.xlsx'),/desactualizada/);
