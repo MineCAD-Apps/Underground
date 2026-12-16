@@ -1,9 +1,9 @@
-const CACHE = 'visor-mina-v69-operativo-compacto';
+const CACHE = 'visor-mina-v70-tamano-etiquetas';
 
 const PRECACHE = [
   './',
   './index.html',
-  './dashboard-activity.js?v=69',
+  './dashboard-activity.js?v=70',
   './viewer-update.js?v=41',
   './pointer-navigation.js?v=35',
   './rock-material.js?v=38',
@@ -56,7 +56,7 @@ const PRECACHE = [
   './zones.json',
   './utility-layers.js?v=63',
   './utility-label-layout.js',
-  './dashboard-embed.js?v=69',
+  './dashboard-embed.js?v=70',
   './dashboard-camera.js?v=65',
   './dashboard-views.json',
   './section-controls.js?v=25',

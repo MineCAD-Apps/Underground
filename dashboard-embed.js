@@ -1,4 +1,4 @@
-import {createDailyActivity} from './dashboard-activity.js?v=69';
+import {createDailyActivity} from './dashboard-activity.js?v=70';
 import {VIEW_STORAGE,mergeDashboardViews} from './dashboard-camera.js?v=65';
 const CHANNEL='minecad-operation-v1';
 const key=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
@@ -42,6 +42,7 @@ export function createDashboardBridge(context){
     if(message.type==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(message.date))context.annual()?.dashboardTime(message.date);
     if(message.type==='data'){lastPayload=message;context.annual()?.dashboardActual(message.quantities||{},message.provisional||[]);equipment(message.equipment);}
     if(message.type==='daily-activity'){dailyPayload={items:message.items||[],date:message.date||''};syncDaily();}
+    if(message.type==='label-size')daily.setFontSize(message.value);
     if(message.type==='select')context.annual()?.dashboardSelect(message.id);
   });
   return {embedded,get suspended(){return suspended;},get panWithLeft(){return embedded;},get holdEnabled(){return !embedded;},sync,
