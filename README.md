@@ -135,3 +135,25 @@ En dos dedos se usa su punto medio como ancla y se conserva el paneo.
 Pruebas: invarianza de proyección en cámaras ortográficas/perspectiva,
 viewport desplazado, selección libre solo en planta, espesor inicial,
 coordenadas idénticas antes/después del zoom y regresión de impresión/PDF.
+
+## Etiquetas y distancias de servicios
+
+Las etiquetas de bombeo e instalación eléctrica se separan de su inserción
+mediante una guía. Arrástralas con mouse o dedo; el navegador recuerda sus
+desplazamientos por mina y servicio. «Restablecer etiquetas» devuelve las
+posiciones automáticas. Las etiquetas de acarreo también se pueden mover.
+
+Activa una red y abre «Distancias entre elementos», o toca dos etiquetas.
+Puedes elegir origen y destino en las listas. El recorrido seleccionado se
+resalta en blanco. Se calcula la ruta más corta sobre las líneas 3D originales,
+incluyendo pendientes y ramificaciones, en metros. Cada texto se proyecta al
+segmento más cercano; se informa su separación y se marcan los extremos
+medidos. Mover el cuadro del texto no modifica el recorrido.
+
+Las uniones deben coincidir en X, Y y Z (tolerancia de conexión: 0.01 m).
+Un cruce en planta a distinta cota no conecta redes. Si no existe un recorrido
+continuo se informa «tramos desconectados», sin inventar una conexión recta.
+Los JSON de servicios conservan su formato actual.
+
+Pruebas: `node tests/utility-routing.test.mjs` y
+`node tests/utility-labels.cjs` (Playwright, PC y celular).

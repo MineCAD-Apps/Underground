@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v61-santa-plan-unico';
+const CACHE = 'visor-mina-v62-servicios-distancias';
 
 const PRECACHE = [
   './',
@@ -53,7 +53,9 @@ const PRECACHE = [
   './logo-minecad.png',
   './manifest.json',
   './zones.json',
-  './utility-layers.js?v=19',
+  './utility-layers.js?v=62',
+  './utility-routing.js',
+  './utility-label-layout.js',
   './section-controls.js?v=25',
   './section-contours.js?v=22',
   './surface-layers.js?v=21',

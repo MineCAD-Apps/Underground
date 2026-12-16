@@ -297,6 +297,13 @@
       background: rgba(5, 14, 24, 0.9); color: #f3f8ff; font-size: 12px;
       line-height: 1.35; white-space: pre; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
     }
+    .network-label:focus-visible,.network-label-selected{outline:2px solid #fff;outline-offset:2px}
+    #network-label-tools{display:grid;gap:6px;font-size:11px}#network-label-tools[hidden]{display:none}
+    #network-label-tools .network-help{font-size:10px;line-height:1.4;color:#94a3b8;margin:3px 0;overflow-wrap:anywhere}
+    #network-distances{border:1px solid var(--border);border-radius:5px;padding:6px}#network-distances[hidden]{display:none}
+    #network-distances summary{cursor:pointer;margin-bottom:5px}#network-distances label{display:block;margin:6px 0}
+    #network-distances select{display:block;width:100%;min-width:0;margin-top:3px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:5px;font:inherit}
+    #network-distance-value{display:block;font-size:17px;font-weight:bold;color:var(--accent);margin:6px 0}
 
     /* ── OPACITY SLIDER ── */
     .model-opacity-row {
@@ -681,7 +688,7 @@
 <script src="./vendor/LineMaterial.js"></script>
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
-import { createUtilityLayers } from './utility-layers.js?v=19';
+import { createUtilityLayers } from './utility-layers.js?v=62';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
@@ -831,7 +838,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       document.getElementById('btn-tools-toggle').setAttribute('aria-expanded', 'false');
     }
   }, () => {}, (state, picking) => { if (sectionDual) sectionDual.setState(state, picking); });
-  const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView, sectionControls.containsWorld);
+  const utilityLayers = createUtilityLayers(THREE, sceneGroup, cadToScene, setNetworkView, sectionControls.containsWorld,()=>{autoRotate=false;});
   const surfaceLayers = createSurfaceLayers(THREE, sceneGroup, cadToScene, origin => {
     const zone = zones[activeZoneIdx];
     if (!zone.origin) {
