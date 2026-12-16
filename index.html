@@ -510,7 +510,9 @@
     body.print-mode #network-controls,body.print-mode #sidebar-controls,body.print-mode #section-controls{display:none}
     #canvas-container.has-section-split #labels-overlay{left:50%;width:50%}
     #canvas-container.has-section-split #hud{font-size:10px}#canvas-container.has-section-split #stats-badge{top:auto;bottom:28px}
-</style>
+.dashboard-embed body>header,.dashboard-embed #sidebar,.dashboard-embed #tools-panel,.dashboard-embed #hud,.dashboard-embed #stats-badge,.dashboard-embed #zone-label,.dashboard-embed #labels-overlay{display:none!important}.dashboard-embed #main{height:100vh;flex:1}.dashboard-embed #canvas-container{width:100%;height:100%;margin:0}.dashboard-embed #canvas-container>canvas{touch-action:none}.dashboard-embed body{height:100vh;overflow:hidden}
+  </style>
+<script>if(new URLSearchParams(location.search).get('dashboard')==='1')document.documentElement.classList.add('dashboard-embed');</script>
 </head>
 <body>
 
@@ -684,6 +686,7 @@
 <script src="./vendor/LineMaterial.js"></script>
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
+import { createDashboardBridge } from './dashboard-embed.js?v=64';
 import { createUtilityLayers } from './utility-layers.js?v=63';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
@@ -692,7 +695,7 @@ import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=36';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
-import { createAnnualProjects } from './annual-projects.js?v=61';
+import { createAnnualProjects } from './annual-projects.js?v=64';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=39';
 import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
@@ -725,7 +728,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   /* ═══════════════════════════════════════════════
      THREE SETUP
   ═══════════════════════════════════════════════ */
-  let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null;
+  let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null, dashboardBridge = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x0d1117);
@@ -1080,7 +1083,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     showLoading('Cargando zona: ' + zone.name, '0 / ' + zone.models.length + ' modelos');
 
     let loaded = 0;
-    const promises = zone.models.map(async (model) => {
+    const promises = zone.models.filter(model=>!dashboardBridge?.embedded||model.category==='topografia').map(async (model) => {
       model.status = 'loading';
       renderModelList();
       try {
@@ -1124,13 +1127,14 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     zone.origin = origin;
     sectionControls.setZone(origin, profileAzimuth);
 
-    weeklyPlan?.setZone(zone, origin);
+    if(!dashboardBridge?.embedded)weeklyPlan?.setZone(zone, origin);
     annualProjects?.setZone(zone,origin);
     if (origin) utilityLayers.setZone(zone, origin);
-    surfaceLayers.setZone(zone, origin);
+    if(!dashboardBridge?.embedded)surfaceLayers.setZone(zone, origin);
     fitCamera();
     hideLoading();
     renderModelList();
+    dashboardBridge?.zoneReady();
     printWorkspace?.refresh();
   }
 
@@ -1514,7 +1518,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     heldPivot = false;
     if (pointers.size === 1) {
       gestureMoved = false;
-      if (event.button === 0 && !sectionControls.picking && !sectionDual?.active) startHold(event);
+      if (event.button === 0 && !sectionControls.picking && !sectionDual?.active && (dashboardBridge?.holdEnabled??true)) startHold(event);
     } else {
       cancelHold();
       gestureMoved = true;
@@ -1540,7 +1544,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       panView(pinch.x - pinchCenter.x, pinch.y - pinchCenter.y);
       pinchDistance = pinch.distance;
       pinchCenter = pinch;
-    } else if (previous.button === 1) {
+    } else if (previous.button === 1 || dashboardBridge?.panWithLeft) {
       panView(dx, dy);
       gestureMoved = true;
     } else if (sectionDual?.active && !sectionControls.picking) {
@@ -1884,13 +1888,22 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   });
   weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
     onChange: () => printWorkspace?.refreshWeekly() });
-  annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:renderModelList,onAnimationMode:value=>weeklyPlan.setSuppressed(value)});
+  annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:()=>{renderModelList();dashboardBridge?.sync();},onAnimationMode:value=>weeklyPlan.setSuppressed(value||dashboardBridge?.embedded)});
+  dashboardBridge = createDashboardBridge({THREE,container,sceneGroup,renderer,cadToScene,
+    zone:()=>zones[activeZoneIdx],annual:()=>annualProjects,camera:getActiveCamera,mode:()=>viewMode,moved:()=>gestureMoved,resize,
+    orthographic(){buildOrthoCamera();useOrtho=true;autoRotate=false;},
+    preset(mode){selectView(mode);autoRotate=false;},
+    capturePose(mode){sceneGroup.updateMatrixWorld(true);const center=new THREE.Vector3(panX,panY,panZ).applyMatrix4(sceneGroup.matrixWorld.clone().invert()).add(zones[activeZoneIdx].origin).applyMatrix4(cadToScene.clone().invert());return {mode,center:center.toArray(),rotation:[rotX,rotY],height:baseDist/zoom*1.1,azimuth:profileAzimuth};},
+    applyPose(pose){cancelHold();pivotLocal.set(0,0,0);pivotWorld.set(0,0,0);rotX=pose.rotation[0];rotY=pose.rotation[1];sceneGroup.rotation.set(THREE.MathUtils.degToRad(rotX),THREE.MathUtils.degToRad(rotY),0);sceneGroup.position.set(0,0,0);const target=new THREE.Vector3(...pose.center).applyMatrix4(cadToScene).sub(zones[activeZoneIdx].origin).applyEuler(sceneGroup.rotation);panX=target.x;panY=target.y;panZ=target.z;zoom=1;baseDist=pose.height/1.1;viewMode=pose.mode;profileAzimuth=pose.azimuth;buildOrthoCamera();useOrtho=true;autoRotate=false;updateViewButtons();}
+  });
+  if(dashboardBridge.embedded)new ResizeObserver(resize).observe(container);
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
     getWeeklyState: () => weeklyPlan.exportState(),
     getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
     requestAnimationFrame(animate);
+    if(dashboardBridge?.suspended)return;
     annualProjects.update(timestamp);
     if (printWorkspace.active) { printWorkspace.syncStyles(timestamp); return; }
 
@@ -1957,6 +1970,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     }
     weeklyPlan.draw(getActiveCamera(), renderer.domElement.getBoundingClientRect());
     updateLabels();
+    dashboardBridge?.draw(getActiveCamera());
+    if(dashboardBridge?.embedded)weeklyPlan.setSuppressed(true);
   }
   requestAnimationFrame(animate);
 

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v63-etiquetas-movibles';
+const CACHE = 'visor-mina-v64-dashboard-operativo';
 
 const PRECACHE = [
   './',
@@ -14,13 +14,13 @@ const PRECACHE = [
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',
-  './annual-projects.js?v=61',
+  './annual-projects.js?v=64',
   './print/xlsx-reader.js?v=61',
   './print/saved-scenario.js?v=61',
   './print/design-lines.js?v=30',
   './project-schedule.js',
   './blast-hole.js',
-  './project-animation.js?v=61',
+  './project-animation.js?v=64',
   './project-sweep.js?v=60',
   './project-profile.js?v=60',
   './print/production-data.js',
@@ -55,6 +55,9 @@ const PRECACHE = [
   './zones.json',
   './utility-layers.js?v=63',
   './utility-label-layout.js',
+  './dashboard-embed.js?v=64',
+  './dashboard-camera.js',
+  './dashboard-views.json',
   './section-controls.js?v=25',
   './section-contours.js?v=22',
   './surface-layers.js?v=21',

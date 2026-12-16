@@ -37,10 +37,10 @@ export function createProjectAnimation(THREE,sceneGroup) {
         entries.push({key,task,mesh,cap,pieces,profile,advance,length:station,last:-1,complete:false,enabled:line.visible!==false,opacity:.28});
       }
     },
-    setTime(time,complete=false){
+    setTime(time,complete=false,quantities=null){
       for(const e of entries){e.complete=complete;
-        if(e.blastHole){const total=e.task.targetQuantity||e.task.total||e.task.events.reduce((sum,event)=>sum+event.metres,0);const progress=complete?1:total>0?Math.max(0,Math.min(1,distanceAt(e.task.events,time)/total)):0;e.last=progress;e.advance.value=progress;show(e);continue;}
-        const quantity=distanceAt(e.task.events,time),metres=complete?e.length:e.task.quantityProgress?e.length*Math.max(0,Math.min(1,e.task.targetQuantity>0?quantity/e.task.targetQuantity:0)):Math.min(e.length,quantity);if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
+        if(e.blastHole){const total=e.task.targetQuantity||e.task.total||e.task.events.reduce((sum,event)=>sum+event.metres,0);const progress=complete?1:total>0?Math.max(0,Math.min(1,(quantities?Number(quantities[e.task.id]||0):distanceAt(e.task.events,time))/total)):0;e.last=progress;e.advance.value=progress;show(e);continue;}
+        const quantity=quantities?Number(quantities[e.task.id]||0):distanceAt(e.task.events,time),metres=complete?e.length:e.task.quantityProgress?e.length*Math.max(0,Math.min(1,e.task.targetQuantity>0?quantity/e.task.targetQuantity:0)):Math.min(e.length,quantity);if(metres===e.last){show(e);continue;}e.last=metres;e.advance.value=metres;show(e);
         let lo=0,hi=e.pieces.length;while(lo<hi){const mid=(lo+hi)>>1;if(e.pieces[mid].end<metres)lo=mid+1;else hi=mid;}const index=Math.min(lo,e.pieces.length-1),piece=e.pieces[index];
         e.mesh.geometry.setDrawRange(0,piece?.drawEnd||0);
         if(piece&&!complete&&metres>0&&metres<e.length){

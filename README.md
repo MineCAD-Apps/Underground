@@ -145,3 +145,25 @@ posiciones automáticas. Las etiquetas de acarreo también se pueden mover.
 
 Pruebas: `node tests/utility-label-layout.test.mjs` y
 `node tests/utility-labels.cjs` (Playwright, PC y celular).
+
+## Visor del dashboard operativo
+
+El dashboard reutiliza este motor con `?dashboard=1&zone=Santa-María` o
+`zone=Unificacion`. El modo embebido carga topografía, proyectos y su plan
+anual; omite geología, superficie y servicios. El botón izquierdo panea y
+la rueda acerca hacia el puntero. Al regresar al ejecutivo se suspende el
+renderizado del marco. Los mensajes validan origen, ventana y sesión.
+
+«Configurar vista» es temporal y también está en el visor completo.
+Permite girar, panear y guardar por mina los encuadres Planta/Longitudinal.
+El centro se guarda en WCS, con altura visible, orientación y azimuth,
+para conservar la ubicación al cambiar el tamaño del segmento. Los ajustes
+se guardan en el navegador y se pueden exportar como `dashboard-views.json`.
+Para compartir los encuadres con todos, reemplaza ese archivo en la raíz
+del repositorio y publica. Guardar en el navegador no publica en GitHub.
+
+El plan reutiliza la geometría continua y los eventos del escenario anual.
+El avance real recibido del tablero tiene una representación independiente;
+no sustituye ni recalcula el plan. Los equipos son referencias simbólicas
+de la obra reportada, sin posicionamiento en tiempo real. Las líneas y
+mediciones no vinculadas se identifican en el tablero.
