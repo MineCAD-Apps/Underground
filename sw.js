@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v62-servicios-distancias';
+const CACHE = 'visor-mina-v63-etiquetas-movibles';
 
 const PRECACHE = [
   './',
@@ -53,8 +53,7 @@ const PRECACHE = [
   './logo-minecad.png',
   './manifest.json',
   './zones.json',
-  './utility-layers.js?v=62',
-  './utility-routing.js',
+  './utility-layers.js?v=63',
   './utility-label-layout.js',
   './section-controls.js?v=25',
   './section-contours.js?v=22',

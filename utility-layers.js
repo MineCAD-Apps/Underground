@@ -1,4 +1,3 @@
-import { buildUtilityRouting } from './utility-routing.js';
 import { placeUtilityLabel } from './utility-label-layout.js';
 const LAYERS = [
   { key: 'bombeo', label: 'Bombeo', color: 0xfff34b },
@@ -58,7 +57,7 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
   const svgNS = 'http://www.w3.org/2000/svg', leaders = document.createElementNS(svgNS, 'svg');
   Object.assign(leaders.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none'});
   leaders.setAttribute('aria-hidden','true');labelOverlay.append(leaders);
-  let dragging = null, nextEndpoint = 'from';
+  let dragging = null;
   const coneAxis = new THREE.Vector3(0, 1, 0);
   const transform = new THREE.Object3D();
   const worldPoint = new THREE.Vector3();
@@ -77,7 +76,7 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
       : new THREE.LineBasicMaterial(style);
     const toggle = document.getElementById(`utility-${key}`);
     toggle.disabled = true;
-    const layer = { key, label, color, group, material, toggle, paths: [], labels: [], cones: null, routeLine:null, routeMarkers:null };
+    const layer = { key, label, color, group, material, toggle, paths: [], labels: [], cones: null };
     sceneGroup.add(group);
     toggle.addEventListener('click', async () => {
       if (!active) return;
@@ -93,7 +92,6 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
           const data = parseUtilityNetwork(await response.text());
           if (active !== context) return;
           Object.assign(state, data);
-          state.routing = buildUtilityRouting(data.polylines,data.etiquetas);
         } catch (error) {
           if (active === context) status.textContent = label + '. ' + error.message;
           return;
@@ -113,74 +111,17 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
     return layer;
   });
   const tools = document.createElement('div');tools.id='network-label-tools';tools.hidden=true;
-  tools.innerHTML='<p class="network-help">Arrastra las etiquetas con mouse o dedo. La guía conserva su punto original.</p><button type="button" class="ctrl-btn" id="network-label-reset">Restablecer etiquetas</button><details id="network-distances"><summary>Distancias entre elementos</summary><label>Red<select id="network-distance-service"></select></label><label>Desde<select id="network-distance-from"></select></label><label>Hasta<select id="network-distance-to"></select></label><p class="network-help">Selecciona dos etiquetas o elige los elementos de la lista.</p><output id="network-distance-value" aria-live="polite"></output><p id="network-distance-detail" class="network-help"></p><button type="button" class="ctrl-btn" id="network-distance-clear">Limpiar medición</button></details>';
+  tools.innerHTML='<p class="network-help">Arrastra las etiquetas con mouse o dedo. La guía conserva su punto original.</p><button type="button" class="ctrl-btn" id="network-label-reset">Restablecer etiquetas</button>';
   document.getElementById('network-controls').append(tools);
-  const find=id=>tools.querySelector('#'+id),distanceDetails=find('network-distances'),serviceSelect=find('network-distance-service'),fromSelect=find('network-distance-from'),toSelect=find('network-distance-to'),distanceValue=find('network-distance-value'),distanceDetail=find('network-distance-detail');
-  const metres=value=>value.toLocaleString('es-MX',{minimumFractionDigits:1,maximumFractionDigits:1})+' m';
   const storageKey=layer=>'minecad-service-labels:'+active.zone.path+':'+layer.key;
   function offsetsFor(layer){try{const data=JSON.parse(localStorage.getItem(storageKey(layer))||'{}');return data&&typeof data==='object'?data:{};}catch{return {};}}
   function saveOffsets(layer){if(!active)return;const offsets=Object.create(null);for(const label of layer.labels)if(label.offset)offsets[label.id]=label.offset;try{localStorage.setItem(storageKey(layer),JSON.stringify(offsets));}catch{}}
-  function removeRoute(layer){
-    if(layer.routeLine){layer.group.remove(layer.routeLine);layer.routeLine.geometry.dispose();layer.routeLine.material.dispose();layer.routeLine=null;}
-    layer.routeMarkers?.remove();layer.routeMarkers=null;
-  }
-  function routeVisible(layer){return layer.group.visible&&distanceDetails.open&&serviceSelect.value===layer.key;}
-  function drawRoute(layer,route){
-    removeRoute(layer);if(!route)return;
-    const positions=[],a=new THREE.Vector3(),b=new THREE.Vector3();
-    for(let i=1;i<route.points.length;i++){a.set(...route.points[i-1]).applyMatrix4(cadToScene).sub(active.origin);b.set(...route.points[i]).applyMatrix4(cadToScene).sub(active.origin);positions.push(a.x,a.y,a.z,b.x,b.y,b.z);}
-    if(positions.length){
-      const material=wideLines?new THREE.LineMaterial({color:0xffffff,linewidth:2.5,transparent:true,opacity:.95,depthTest:false,depthWrite:false}):new THREE.LineBasicMaterial({color:0xffffff,depthTest:false,depthWrite:false});
-      if(wideLines)material.resolution.copy(layer.material.resolution);
-      layer.routeLine=wideLines?new THREE.LineSegments2(new THREE.LineSegmentsGeometry().setPositions(positions),material):new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(positions,3)),material);
-      layer.routeLine.renderOrder=7;layer.group.add(layer.routeLine);
-    }
-    const group=document.createElementNS(svgNS,'g');
-    for(const point of [route.from.position,route.to.position]){const circle=document.createElementNS(svgNS,'circle');circle.setAttribute('r','4');circle.setAttribute('stroke','#ffffff');circle.setAttribute('stroke-width','1.5');circle.setAttribute('fill','#'+layer.color.toString(16).padStart(6,'0'));circle.position=new THREE.Vector3(...point).applyMatrix4(cadToScene).sub(active.origin);group.append(circle);}
-    leaders.append(group);layer.routeMarkers=group;
-  }
-  function updateMeasurement(){
-    const layer=layers.find(l=>l.key===serviceSelect.value),state=active?.states[layer?.key];
-    for(const other of layers){if(other.routeLine)other.routeLine.visible=routeVisible(other);if(other.routeMarkers)other.routeMarkers.style.display=routeVisible(other)?'':'none';for(const label of other.labels)label.element.classList.remove('network-label-selected');}
-    distanceValue.textContent='';distanceDetail.textContent='';if(!layer||!state)return;
-    const m=state.measurement||{from:null,to:null};
-    for(const index of [m.from,m.to])if(index!==null)layer.labels[index]?.element.classList.add('network-label-selected');
-    if(m.from===null||m.to===null){removeRoute(layer);distanceDetail.textContent=state.etiquetas.length?'Elige el origen y el destino.':'Esta red no tiene etiquetas de elementos.';return;}
-    const route=state.routing?.route(m.from,m.to);drawRoute(layer,route);
-    if(!route){distanceDetail.textContent='Los elementos están en tramos desconectados. Revisa las uniones de la red en AutoCAD.';return;}
-    distanceValue.textContent=metres(route.distance);
-    distanceDetail.textContent='Recorrido mínimo por la red 3D. Referencias a '+metres(route.from.offset)+' y '+metres(route.to.offset)+' de la línea; extremos marcados en blanco.';
-    if(layer.routeLine)layer.routeLine.visible=routeVisible(layer);if(layer.routeMarkers)layer.routeMarkers.style.display=routeVisible(layer)?'':'none';
-  }
-  function refreshTools(){
-    tools.hidden=!layers.some(l=>l.group.visible);
-    const available=layers.filter(l=>l.group.visible&&l.key!=='rutas-acarreo'),selected=serviceSelect.value;
-    serviceSelect.replaceChildren(...available.map(layer=>new Option(layer.label,layer.key)));if(available.some(l=>l.key===selected))serviceSelect.value=selected;
-    distanceDetails.hidden=!available.length;
-    const layer=available.find(l=>l.key===serviceSelect.value),state=active?.states[layer?.key];
-    for(const [select,key] of [[fromSelect,'from'],[toSelect,'to']]){
-      select.replaceChildren(new Option(key==='from'?'Selecciona origen':'Selecciona destino',''));
-      if(state){state.measurement??={from:null,to:null};for(const [i,label] of state.etiquetas.entries())select.add(new Option(label.texto.trim()+' · Z '+label.posicion[2].toFixed(1),String(i)));select.value=state.measurement[key]===null?'':String(state.measurement[key]);}select.disabled=!state?.etiquetas.length;
-    }
-    updateMeasurement();
-  }
-  function pickLabel(layer,index){
-    if(layer.key==='rutas-acarreo')return;
-    serviceSelect.value=layer.key;distanceDetails.open=true;const state=active.states[layer.key];state.measurement??={from:null,to:null};
-    if(nextEndpoint==='from'){state.measurement={from:index,to:null};nextEndpoint='to';}else{state.measurement.to=index;nextEndpoint='from';}
-    refreshTools();
-  }
-  serviceSelect.onchange=()=>{nextEndpoint='from';refreshTools();};
-  for(const [select,key] of [[fromSelect,'from'],[toSelect,'to']])select.onchange=()=>{const state=active?.states[serviceSelect.value];if(!state)return;state.measurement??={from:null,to:null};state.measurement[key]=select.value===''?null:Number(select.value);nextEndpoint=state.measurement.from===null?'from':'to';updateMeasurement();};
-  distanceDetails.addEventListener('toggle',updateMeasurement);
-  find('network-distance-clear').onclick=()=>{const state=active?.states[serviceSelect.value];if(state)state.measurement={from:null,to:null};nextEndpoint='from';refreshTools();};
-  find('network-label-reset').onclick=()=>{for(const layer of layers){for(const label of layer.labels)label.offset=null;if(active)try{localStorage.removeItem(storageKey(layer));}catch{}}};
+  tools.querySelector('#network-label-reset').onclick=()=>{for(const layer of layers){for(const label of layer.labels)label.offset=null;if(active)try{localStorage.removeItem(storageKey(layer));}catch{}}};
 
   function render(layer) {
     const { key, group, material, toggle } = layer;
     if(dragging?.layer===layer)dragging=null;
     layer.labels.forEach(({ element, leaderGroup }) => {element.remove();leaderGroup.remove();});
-    removeRoute(layer);
     layer.labels = [];
     layer.paths = [];
     if (layer.cones) {
@@ -262,7 +203,7 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
       const leaderGroup=document.createElementNS(svgNS,'g'),leader=document.createElementNS(svgNS,'line'),dot=document.createElementNS(svgNS,'circle');
       leader.setAttribute('stroke',element.style.borderColor);leader.setAttribute('stroke-width','1');dot.setAttribute('r','2.5');dot.setAttribute('fill',element.style.borderColor);leaderGroup.append(leader,dot);leaders.append(leaderGroup);
       const saved=savedOffsets[id],offset=saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)?saved:null;
-      element.setAttribute('role','button');element.tabIndex=0;element.title=element.textContent+' · Arrastra para mover. Toca dos etiquetas para medir por la red.';element.dataset.service=layer.key;element.dataset.labelIndex=index;
+      element.title=element.textContent+' · Arrastra para mover.';element.dataset.service=layer.key;element.dataset.labelIndex=index;
       element.hidden = true;
       element.style.display = 'none';
       labelOverlay.appendChild(element);
@@ -270,17 +211,16 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
         id,element,leaderGroup,leader,dot,offset,prioridad: label.prioridad ?? 0,
         position: new THREE.Vector3(...label.posicion).applyMatrix4(cadToScene).sub(active.origin)
       };layer.labels.push(record);
-      element.addEventListener('pointerdown',event=>{if(event.button!==0||!record.rect)return;event.preventDefault();event.stopPropagation();onLabelInteraction();record.suppressClick=false;dragging={record,layer,pointer:event.pointerId,x:event.clientX,y:event.clientY,start:{...record.rect.offset},previous:record.offset,moved:false};element.setPointerCapture(event.pointerId);element.style.cursor='grabbing';});
+      element.addEventListener('pointerdown',event=>{if(event.button!==0||!record.rect)return;event.preventDefault();event.stopPropagation();onLabelInteraction();dragging={record,layer,pointer:event.pointerId,x:event.clientX,y:event.clientY,start:{...record.rect.offset},previous:record.offset,moved:false};element.setPointerCapture(event.pointerId);element.style.cursor='grabbing';});
       element.addEventListener('pointermove',event=>{if(dragging?.record!==record||event.pointerId!==dragging.pointer)return;event.preventDefault();event.stopPropagation();const dx=event.clientX-dragging.x,dy=event.clientY-dragging.y;if(Math.hypot(dx,dy)>3)dragging.moved=true;if(dragging.moved)record.offset={x:dragging.start.x+dx,y:dragging.start.y+dy};});
-      const end=event=>{if(dragging?.record!==record||event.pointerId!==dragging.pointer)return;event.stopPropagation();const gesture=dragging;dragging=null;element.style.cursor='grab';if(element.hasPointerCapture(event.pointerId))element.releasePointerCapture(event.pointerId);if(event.type==='pointerup'){record.suppressClick=gesture.moved;if(gesture.moved)saveOffsets(layer);}else record.offset=gesture.previous;};
+      const end=event=>{if(dragging?.record!==record||event.pointerId!==dragging.pointer)return;event.stopPropagation();const gesture=dragging;dragging=null;element.style.cursor='grab';if(element.hasPointerCapture(event.pointerId))element.releasePointerCapture(event.pointerId);if(event.type==='pointerup'){if(gesture.moved)saveOffsets(layer);}else record.offset=gesture.previous;};
       for(const type of ['pointerup','pointercancel','lostpointercapture'])element.addEventListener(type,end);
-      element.addEventListener('click',event=>{event.stopPropagation();if(record.suppressClick){record.suppressClick=false;return;}pickLabel(layer,index);});
-      element.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();pickLabel(layer,index);}});
+      element.addEventListener('click',event=>event.stopPropagation());
     }
   }
 
   function notify() {
-    refreshTools();
+    tools.hidden=!layers.some(layer=>layer.group.visible);
     onVisibilityChange(layers.some(({ group }) => group.visible));
   }
 
@@ -316,10 +256,6 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
         const layout=placeUtilityLabel({x,y},{width:element.offsetWidth*labelScale,height:element.offsetHeight*labelScale},label.offset,viewport);label.rect=layout;
         element.style.left=layout.left+'px';element.style.top=layout.top+'px';
         for(const [key,value] of Object.entries(layout.leader))leader.setAttribute(key,String(value));dot.setAttribute('cx',x);dot.setAttribute('cy',y);
-      }
-      for(const layer of layers)if(layer.routeMarkers){
-        layer.routeMarkers.style.display=routeVisible(layer)?'':'none';
-        for(const marker of layer.routeMarkers.children){worldPoint.copy(marker.position).applyMatrix4(sceneGroup.matrixWorld);const clipped=!isPointVisible(worldPoint);worldPoint.project(camera);marker.style.display=clipped||Math.abs(worldPoint.x)>1||Math.abs(worldPoint.y)>1||Math.abs(worldPoint.z)>1?'none':'';marker.setAttribute('cx',viewport.x+(worldPoint.x+1)*.5*viewport.width);marker.setAttribute('cy',viewport.y+(1-worldPoint.y)*.5*viewport.height);}
       }
       for (const layer of layers) {
         if (!layer.group.visible || !layer.cones) continue;
@@ -363,7 +299,6 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
       for (const { material } of layers) {
         material.resolution.set(Math.max(1, width), Math.max(1, height));
       }
-      for(const layer of layers)layer.routeLine?.material.resolution?.set(Math.max(1,width),Math.max(1,height));
     },
     setZone(zone, origin) {
       if (zone && !zoneStates.has(zone)) {
@@ -372,7 +307,7 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
         )));
       }
       active = zone ? { zone, origin, states: zoneStates.get(zone) } : null;
-      dragging=null;nextEndpoint='from';
+      dragging=null;
       status.textContent = '';
       layers.forEach(render);
       notify();

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {placeUtilityLabel} from '../utility-label-layout.js';
+const viewport={x:400,y:0,width:400,height:600};
+let layout=placeUtilityLabel({x:600,y:300},{width:100,height:30},null,viewport);
+assert(layout.left>600&&layout.top+layout.height<300);
+assert.equal(layout.leader.x1,600);assert.equal(layout.leader.x2,layout.left);
+layout=placeUtilityLabel({x:790,y:5},{width:100,height:30},null,viewport);
+assert(layout.left+layout.width<790&&layout.top>5);
+layout=placeUtilityLabel({x:600,y:300},{width:60,height:18},{x:-1000,y:1000},viewport);
+assert.equal(layout.left,406);assert.equal(layout.top,576);
+console.log('PASS: etiquetas desplazadas, guías y límites de viewport.');
