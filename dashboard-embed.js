@@ -1,4 +1,4 @@
-import {createDailyActivity} from './dashboard-activity.js?v=68';
+import {createDailyActivity} from './dashboard-activity.js?v=69';
 import {VIEW_STORAGE,mergeDashboardViews} from './dashboard-camera.js?v=65';
 const CHANNEL='minecad-operation-v1';
 const key=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
