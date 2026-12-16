@@ -1,8 +1,9 @@
-const CACHE = 'visor-mina-v65-operativo-isometrico';
+const CACHE = 'visor-mina-v66-operativo-avances';
 
 const PRECACHE = [
   './',
   './index.html',
+  './dashboard-activity.js?v=66',
   './viewer-update.js?v=41',
   './pointer-navigation.js?v=35',
   './rock-material.js?v=38',
@@ -10,7 +11,7 @@ const PRECACHE = [
   './view-layout.js?v=24',
   './section-dual-view.js?v=36',
   './viewer-print.js?v=29',
-  './weekly-plan-layer.js?v=39',
+  './weekly-plan-layer.js?v=66',
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',
@@ -55,7 +56,7 @@ const PRECACHE = [
   './zones.json',
   './utility-layers.js?v=63',
   './utility-label-layout.js',
-  './dashboard-embed.js?v=65',
+  './dashboard-embed.js?v=66',
   './dashboard-camera.js?v=65',
   './dashboard-views.json',
   './section-controls.js?v=25',

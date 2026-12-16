@@ -1,9 +1,13 @@
+import {createDailyActivity} from './dashboard-activity.js?v=66';
 import {VIEW_STORAGE,validDashboardPose,mergeDashboardViews} from './dashboard-camera.js?v=65';
 const CHANNEL='minecad-operation-v1';
 const key=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
 export function createDashboardBridge(context){
   const {THREE,container,sceneGroup,renderer}=context,params=new URLSearchParams(location.search),embedded=params.get('dashboard')==='1',nonce=params.get('session');
   let suspended=embedded,configuring=false,slot='isometrico',views={version:1,mines:{}},stamp='',readyToken=0,markers=[],lastPayload=null;
+  let dailyPayload={items:[],date:''},dailyStamp='';
+  const daily=createDailyActivity({...context,onLocated:result=>send('activity-located',{date:dailyPayload.date,located:result.filter(r=>r.point).map(r=>r.name),missing:result.filter(r=>!r.point).map(r=>({name:r.name,reason:r.reason}))})});
+  function syncDaily(){const lines=context.weekly()?.dashboardLines(dailyPayload.date)||[],stamp=JSON.stringify([context.zone()?.name,dailyPayload,lines]);if(stamp===dailyStamp)return;dailyStamp=stamp;daily.update(dailyPayload.items,lines);}
   const config=document.createElement('section');config.className='dashboard-camera-config';config.hidden=true;
   config.innerHTML='<strong>Configurar vista inicial</strong><p>Isométrico · encuadre predeterminado de esta mina.</p><label><input type="checkbox" checked> Arrastrar para girar (desmarca para panear)</label><div><button type="button" data-action="save">Guardar encuadre</button><button type="button" data-action="export">Exportar vistas</button><button type="button" data-action="close">Terminar</button></div><p role="status">Acomoda la vista y guarda. Se conserva en este navegador; exporta el JSON para publicarlo para todos.</p>';
   container.append(config);
@@ -32,7 +36,7 @@ export function createDashboardBridge(context){
     send('equipment-located',{located});
   }
   function sync(){
-    if(!embedded)return;const state=context.annual()?.dashboardState(),zone=context.zone();if(!zone?.origin)return;
+    if(!embedded)return;syncDaily();const state=context.annual()?.dashboardState(),zone=context.zone();if(!zone?.origin)return;
     const status=context.annual()?.dashboardStatus||'',next=JSON.stringify([zone.name,state,status]);if(next===stamp)return;stamp=next;send('plan',{mine:zone.name,plan:state,status});
     if(lastPayload)equipment(lastPayload.equipment);
   }
@@ -47,10 +51,11 @@ export function createDashboardBridge(context){
     if(message.type==='reset')restore();
     if(message.type==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(message.date))context.annual()?.dashboardTime(message.date);
     if(message.type==='data'){lastPayload=message;context.annual()?.dashboardActual(message.quantities||{},message.provisional||[]);equipment(message.equipment);}
+    if(message.type==='daily-activity'){dailyPayload={items:message.items||[],date:message.date||''};syncDaily();}
     if(message.type==='select')context.annual()?.dashboardSelect(message.id);
   });
   return {embedded,get suspended(){return suspended;},get panWithLeft(){return embedded&&!(configuring&&config.querySelector('input').checked);},get holdEnabled(){return !embedded;},sync,
-    async zoneReady(){const token=++readyToken;clearMarkers();await loaded;if(token!==readyToken)return;if(embedded){slot='isometrico';restore();context.serviceAppearance();send('ready');sync();}},
-    draw(camera){if(!embedded)return;for(const {element,point} of markers){const p=point.clone().applyMatrix4(sceneGroup.matrixWorld).project(camera);element.hidden=Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1;element.style.left=((p.x+1)/2*container.clientWidth)+'px';element.style.top=((1-p.y)/2*container.clientHeight)+'px';}}
+    async zoneReady(){const token=++readyToken;clearMarkers();daily.clear();dailyStamp='';await loaded;if(token!==readyToken)return;if(embedded){slot='isometrico';restore();context.serviceAppearance();send('ready');sync();}},
+    draw(camera){if(!embedded)return;daily.draw(camera);for(const {element,point} of markers){const p=point.clone().applyMatrix4(sceneGroup.matrixWorld).project(camera);element.hidden=Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1;element.style.left=((p.x+1)/2*container.clientWidth)+'px';element.style.top=((1-p.y)/2*container.clientHeight)+'px';}}
   };
 }

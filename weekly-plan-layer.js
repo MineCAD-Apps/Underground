@@ -74,7 +74,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
           if(!lines) {designFile=dated;lines=await design(dated,true);}
           if(token!==generation)return [];
           const record=monthlyRecord(book,filename,month,lines||[],designFile);
-          record.available=!!lines;
+          record.available=!!lines;record.designLines=lines||[];
           if(!lines)record.plan.warnings=['Falta '+dated+'. Este mes necesita sus propias líneas de diseño para situar el avance.'];
           records.push(record);
         }
@@ -93,6 +93,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
   reload.onclick=event=>{event.preventDefault();event.stopPropagation();load();};
   return {
     tree, exportState:state,
+    dashboardLines(date){return plans.filter(p=>p.period===date?.slice(0,7)).flatMap(p=>p.designLines||[]);},
     setSuppressed(value){view.volumes.group.visible=!value;canvas.hidden=value;},
     setZone(value,center){zone=value;origin.copy(center||new THREE.Vector3()).applyMatrix4(cadToScene.clone().invert());view.setDrawing(zone?.path||'');if(!zone||!center){generation++;plans=[];status='';notice='';sync();render();return;}load();},
     mount(){document.getElementById('model-list').append(tree);},

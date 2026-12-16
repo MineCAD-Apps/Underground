@@ -687,7 +687,7 @@
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
 import { dashboardFitHeight } from './dashboard-camera.js?v=65';
-import { createDashboardBridge } from './dashboard-embed.js?v=65';
+import { createDashboardBridge } from './dashboard-embed.js?v=66';
 import { createUtilityLayers } from './utility-layers.js?v=63';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
@@ -697,7 +697,7 @@ import { createSectionDualView } from './section-dual-view.js?v=36';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=64';
-import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=39';
+import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=66';
 import { createViewerPrint } from './viewer-print.js?v=29';
 import { createSectionControls } from './section-controls.js?v=25';
 import { createSectionContours } from './section-contours.js?v=22';
@@ -1128,7 +1128,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     zone.origin = origin;
     sectionControls.setZone(origin, profileAzimuth);
 
-    if(!dashboardBridge?.embedded)weeklyPlan?.setZone(zone, origin);
+    weeklyPlan?.setZone(zone, origin);
     annualProjects?.setZone(zone,origin);
     if (origin) utilityLayers.setZone(zone, origin);
     if(!dashboardBridge?.embedded)surfaceLayers.setZone(zone, origin);
@@ -1890,10 +1890,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     }
   });
   weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
-    onChange: () => printWorkspace?.refreshWeekly() });
+    onChange: () => {printWorkspace?.refreshWeekly();dashboardBridge?.sync();} });
   annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:()=>{renderModelList();dashboardBridge?.sync();},onAnimationMode:value=>weeklyPlan.setSuppressed(value||dashboardBridge?.embedded)});
   dashboardBridge = createDashboardBridge({THREE,container,sceneGroup,renderer,cadToScene,
-    zone:()=>zones[activeZoneIdx],annual:()=>annualProjects,camera:getActiveCamera,mode:()=>viewMode,moved:()=>gestureMoved,resize,
+    zone:()=>zones[activeZoneIdx],annual:()=>annualProjects,weekly:()=>weeklyPlan,camera:getActiveCamera,mode:()=>viewMode,moved:()=>gestureMoved,resize,
     orthographic(){buildOrthoCamera();useOrtho=true;autoRotate=false;},
     serviceAppearance(){setNetworkView(true);},
     preset(mode){profileAzimuth=defaultMineAzimuth(zones[activeZoneIdx]?.name);const bounds=selectView(mode);autoRotate=false;if(bounds&&!bounds.isEmpty()){const az=THREE.MathUtils.degToRad(profileAzimuth),normal=mode==='planta'?cadUp.clone():mode==='longitudinal'?cadEast.clone().multiplyScalar(Math.cos(az)).addScaledVector(cadNorth,-Math.sin(az)):new THREE.Vector3(1,1,1).normalize(),up=mode==='planta'?referenceAxes(THREE,profileAzimuth,false).up:cadUp;const height=dashboardFitHeight(THREE,bounds,normal,up,Math.max(1,container.clientWidth)/Math.max(1,container.clientHeight));baseDist=height/1.1;zoom=1;buildOrthoCamera();}},
