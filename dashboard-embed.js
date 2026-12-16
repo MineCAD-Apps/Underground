@@ -38,7 +38,7 @@ export function createDashboardBridge(context){
     if(lastPayload)equipment(lastPayload.equipment);
   }
   const raycaster=new THREE.Raycaster();
-  renderer.domElement.addEventListener('click',event=>{if(!embedded||configuring||context.moved())return;const rect=renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),context.camera());const hit=raycaster.intersectObjects(context.annual()?.dashboardObjects||[],true)[0];if(hit?.object.userData.annualWork)send('selected',{kind:'work',id:hit.object.userData.annualWork});});
+  renderer.domElement.addEventListener('click',event=>{if(!embedded||configuring||context.moved())return;const rect=renderer.domElement.getBoundingClientRect();raycaster.setFromCamera(new THREE.Vector2((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2),context.camera());const hit=raycaster.intersectObjects(context.annual()?.dashboardObjects||[],true).find(hit=>hit.object.userData.annualWork);if(hit?.object.userData.annualWork)send('selected',{kind:'work',id:hit.object.userData.annualWork});});
   window.addEventListener('message',event=>{
     const message=event.data;if(!embedded||event.source!==window.parent||event.origin!==location.origin||message?.channel!==CHANNEL||message.session!==nonce)return;
     if(message.type==='hello'){send('ready');sync();}
