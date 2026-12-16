@@ -686,7 +686,8 @@
 <script src="./vendor/LineMaterial.js"></script>
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
-import { createDashboardBridge } from './dashboard-embed.js?v=64';
+import { dashboardFitHeight } from './dashboard-camera.js?v=65';
+import { createDashboardBridge } from './dashboard-embed.js?v=65';
 import { createUtilityLayers } from './utility-layers.js?v=63';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
@@ -1418,6 +1419,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       center.z + baseDist
     );
     camera.lookAt(center);
+    return box;
   }
 
   /* ═══════════════════════════════════════════════
@@ -1622,7 +1624,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   function selectView(mode) {
     if (sectionDual?.active) sectionControls.setMode('off');
     cancelHold();
-    fitCamera();
+    const bounds=fitCamera();
     viewMode = mode;
     if (sectionDual?.active) sectionDual.setState(sectionControls.state, sectionControls.picking);
     buildOrthoCamera();
@@ -1630,6 +1632,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     document.getElementById('btn-perspective').classList.remove('active');
     document.getElementById('btn-ortho').classList.add('active');
     updateViewButtons();
+    return bounds;
   }
 
   document.getElementById('btn-plan').addEventListener('click', () => selectView('planta'));
@@ -1892,7 +1895,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   dashboardBridge = createDashboardBridge({THREE,container,sceneGroup,renderer,cadToScene,
     zone:()=>zones[activeZoneIdx],annual:()=>annualProjects,camera:getActiveCamera,mode:()=>viewMode,moved:()=>gestureMoved,resize,
     orthographic(){buildOrthoCamera();useOrtho=true;autoRotate=false;},
-    preset(mode){selectView(mode);autoRotate=false;},
+    serviceAppearance(){setNetworkView(true);},
+    preset(mode){profileAzimuth=defaultMineAzimuth(zones[activeZoneIdx]?.name);const bounds=selectView(mode);autoRotate=false;if(bounds&&!bounds.isEmpty()){const az=THREE.MathUtils.degToRad(profileAzimuth),normal=mode==='planta'?cadUp.clone():mode==='longitudinal'?cadEast.clone().multiplyScalar(Math.cos(az)).addScaledVector(cadNorth,-Math.sin(az)):new THREE.Vector3(1,1,1).normalize(),up=mode==='planta'?referenceAxes(THREE,profileAzimuth,false).up:cadUp;const height=dashboardFitHeight(THREE,bounds,normal,up,Math.max(1,container.clientWidth)/Math.max(1,container.clientHeight));baseDist=height/1.1;zoom=1;buildOrthoCamera();}},
     capturePose(mode){sceneGroup.updateMatrixWorld(true);const center=new THREE.Vector3(panX,panY,panZ).applyMatrix4(sceneGroup.matrixWorld.clone().invert()).add(zones[activeZoneIdx].origin).applyMatrix4(cadToScene.clone().invert());return {mode,center:center.toArray(),rotation:[rotX,rotY],height:baseDist/zoom*1.1,azimuth:profileAzimuth};},
     applyPose(pose){cancelHold();pivotLocal.set(0,0,0);pivotWorld.set(0,0,0);rotX=pose.rotation[0];rotY=pose.rotation[1];sceneGroup.rotation.set(THREE.MathUtils.degToRad(rotX),THREE.MathUtils.degToRad(rotY),0);sceneGroup.position.set(0,0,0);const target=new THREE.Vector3(...pose.center).applyMatrix4(cadToScene).sub(zones[activeZoneIdx].origin).applyEuler(sceneGroup.rotation);panX=target.x;panY=target.y;panZ=target.z;zoom=1;baseDist=pose.height/1.1;viewMode=pose.mode;profileAzimuth=pose.azimuth;buildOrthoCamera();useOrtho=true;autoRotate=false;updateViewButtons();}
   });
@@ -1926,6 +1930,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       camera.position.set(panX, panY, panZ)
         .addScaledVector(cadEast, d * Math.cos(azimuth))
         .addScaledVector(cadNorth, -d * Math.sin(azimuth));
+    } else if(viewMode==='isometrico'){
+      camera.position.set(panX+d,panY+d,panZ+d);
     } else {
       camera.position.set(panX + d * 0.6, panY + d * 0.4, panZ + d);
     }

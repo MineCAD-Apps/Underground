@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {validDashboardPose,mergeDashboardViews} from '../dashboard-camera.js';
+import {validDashboardPose,mergeDashboardViews,dashboardFitHeight} from '../dashboard-camera.js';
 import {createRequire} from 'node:module';
 import {createProjectAnimation} from '../project-animation.js';
 const pose={mode:'planta',center:[428800,2984000,1800],rotation:[12,35],height:250,azimuth:345};
@@ -7,6 +7,10 @@ assert(validDashboardPose(pose));assert(!validDashboardPose({...pose,center:[0,N
 const local={...pose,height:120},views=mergeDashboardViews({mines:{Unificacion:{planta:pose}}},{mines:{Unificacion:{planta:local,longitudinal:{...pose,mode:'longitudinal'}}}});
 assert.equal(views.mines.Unificacion.planta.height,120);assert.equal(views.mines.Unificacion.longitudinal.mode,'longitudinal');assert.equal(pose.height,250);
 const THREE=createRequire(import.meta.url)('../vendor/three.min.js'),group=new THREE.Group(),animation=createProjectAnimation(THREE,group);
+const iso={...pose,mode:'isometrico'};assert(validDashboardPose(iso));assert.equal(mergeDashboardViews(null,{mines:{Unificacion:{isometrico:iso}}}).mines.Unificacion.isometrico.mode,'isometrico');
+const bounds=new THREE.Box3(new THREE.Vector3(0,0,0),new THREE.Vector3(100,50,20));
+assert(Math.abs(dashboardFitHeight(THREE,bounds,new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0),.5)-224)<1e-9,'Extent must account for a tall/narrow viewport');
+assert(dashboardFitHeight(THREE,bounds,new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0),2)<100,'Wide view must use projected dimensions');
 const line={id:'A',name:'Obra',width:4,height:3,type:'F',points:[[0,0,0],[100,0,0]],closed:false};
 animation.prepare({tasks:[{id:'A',line,events:[{day:0,metres:100,before:0}]}],extra:[]},new THREE.Vector3());animation.setTime(0,false,{A:40});
 assert(animation.group.children[0].visible);animation.setTime(0,false,{});assert(!animation.group.children[0].visible,'Missing actuals must not display planned progress as real');animation.setTime(.5,false);assert(animation.group.children[0].visible,'Normal annual animation remains available');

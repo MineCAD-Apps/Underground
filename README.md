@@ -155,7 +155,7 @@ la rueda acerca hacia el puntero. Al regresar al ejecutivo se suspende el
 renderizado del marco. Los mensajes validan origen, ventana y sesión.
 
 «Configurar vista» es temporal y también está en el visor completo.
-Permite girar, panear y guardar por mina los encuadres Planta/Longitudinal.
+Permite girar, panear y guardar por mina el encuadre Isométrico, que es la vista predeterminada. Planta y Longitudinal usan el azimuth de cada mina y ajustan toda la geometría al espacio disponible.
 El centro se guarda en WCS, con altura visible, orientación y azimuth,
 para conservar la ubicación al cambiar el tamaño del segmento. Los ajustes
 se guardan en el navegador y se pueden exportar como `dashboard-views.json`.

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v64-dashboard-operativo';
+const CACHE = 'visor-mina-v65-operativo-isometrico';
 
 const PRECACHE = [
   './',
@@ -55,8 +55,8 @@ const PRECACHE = [
   './zones.json',
   './utility-layers.js?v=63',
   './utility-label-layout.js',
-  './dashboard-embed.js?v=64',
-  './dashboard-camera.js',
+  './dashboard-embed.js?v=65',
+  './dashboard-camera.js?v=65',
   './dashboard-views.json',
   './section-controls.js?v=25',
   './section-contours.js?v=22',
