@@ -13,14 +13,14 @@ export function createDailyActivity({THREE,container,sceneGroup,cadToScene,zone,
   const offsets=new Map();let markers=[];
   function clear(){for(const m of markers)m.element.remove();markers=[];svg.replaceChildren();}
   return {clear,
-    update(items,lines){
+    update(items,lines,date=''){
       clear();const result=locateDailyActivity(items,lines),origin=zone()?.origin;if(!origin)return;
       for(const item of result.filter(r=>r.point)){
         const id=zone().name+'|'+item.name,element=document.createElement('button'),leader=document.createElementNS(svg.namespaceURI,'line');
-        leader.setAttribute('stroke','#ffcc68');leader.setAttribute('stroke-width','1');svg.append(leader);
-        element.className='dashboard-daily-activity';element.type='button';element.textContent=item.name+' · '+item.text;
-        element.title=item.date+' · Referencia sobre la línea del plan semanal; arrastra la etiqueta para moverla.';
-        element.style.cssText='position:absolute;z-index:10;font:10px Arial;color:#fff;background:#493719ee;border:1px solid #ffcc68;border-radius:4px;padding:4px 6px;max-width:210px;cursor:move;touch-action:none;text-align:left';
+        const advanced=item.hasAdvance??!!item.text,color=advanced?'#64df94':'#ffcc68';leader.setAttribute('stroke',color);leader.setAttribute('stroke-width','1');svg.append(leader);
+        element.className='dashboard-daily-activity'+(advanced?' has-advance':'');element.dataset.hasAdvance=String(advanced);element.type='button';element.textContent=item.name+(advanced&&item.text?' · '+item.text:'');
+        element.title=(item.date||date)+(advanced?' · Con avance reportado':' · Sin avance reportado en el día de corte')+' · Referencia sobre la línea del plan semanal; arrastra la etiqueta para moverla.';
+        element.style.cssText='position:absolute;z-index:10;font:10px Arial;color:#fff;background:'+(advanced?'#174c2bee':'#493719ee')+';border:1px solid '+color+';border-radius:4px;padding:4px 6px;max-width:210px;cursor:move;touch-action:none;text-align:left';
         container.append(element);const marker={element,leader,point:new THREE.Vector3(...item.point).applyMatrix4(cadToScene).sub(origin),offset:offsets.get(id)||[32,-32-markers.length%4*30]};markers.push(marker);
         let drag=null;element.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();drag=[e.clientX,e.clientY,...marker.offset];element.setPointerCapture(e.pointerId);};
         element.onpointermove=e=>{if(!drag)return;e.stopPropagation();marker.offset=[drag[2]+e.clientX-drag[0],drag[3]+e.clientY-drag[1]];offsets.set(id,marker.offset);};
