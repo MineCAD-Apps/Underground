@@ -4,10 +4,8 @@ export function locateDailyActivity(items,lines){
     let found=lines.filter(line=>key(line.name)===key(item.name));
     if(!found.length)found=lines.filter(line=>(item.matchKeys||[]).includes(key(line.name)));
     if(found.length!==1)return {...item,reason:found.length?'Nombre ambiguo':'Sin línea semanal correspondiente'};
-    const points=found[0].points,lengths=points.slice(1).map((p,i)=>Math.hypot(...p.map((v,k)=>v-points[i][k]))),half=lengths.reduce((a,b)=>a+b,0)/2;
-    let remaining=half,point=points[0];
-    for(let i=0;i<lengths.length;i++){if(remaining<=lengths[i]){const t=lengths[i]?remaining/lengths[i]:0;point=points[i].map((v,k)=>v+(points[i+1][k]-v)*t);break;}remaining-=lengths[i];}
-    return {...item,point};
+    // The first WCS vertex defines the start of the design line.
+    return {...item,point:[...found[0].points[0]]};
   });
 }
 export function createDailyActivity({THREE,container,sceneGroup,cadToScene,zone,onLocated}){
