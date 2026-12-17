@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v73-voladuras';
+const CACHE = 'visor-mina-v75-secciones-referencia';
 
 const PRECACHE = [
   './bl-zone-editor.js?v=73',
@@ -17,7 +17,7 @@ const PRECACHE = [
   './rock-material.js?v=38',
   './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
-  './section-dual-view.js?v=36',
+  './section-dual-view.js?v=75',
   './viewer-print.js?v=29',
   './weekly-plan-layer.js?v=66',
   './print/design-lines.js',

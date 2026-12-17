@@ -88,6 +88,12 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
       fitDepth(camera, sceneGroup, center);
       renderer.clippingPlanes = []; renderer.render(scene, camera);
       const points = sectionReferenceLine(THREE, state, cadToScene, getZone().origin, halfHeight * 100, getAzimuth());
+      // This is a reference overlay: keep its projected position, but place it
+      // on the camera's target plane so elevation cannot clip the guide away.
+      for (const point of points) {
+        point.applyMatrix4(sceneGroup.matrixWorld);
+        point.addScaledVector(axes.normal, center.clone().sub(point).dot(axes.normal));
+      }
       const attribute = guideGeometry.getAttribute('position'); points.forEach((point, i) => attribute.setXYZ(i, point.x, point.y, point.z)); attribute.needsUpdate = true; guideGeometry.computeBoundingSphere(); const clear = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(guideScene, camera); renderer.autoClear = clear;
     }
   };

@@ -696,7 +696,7 @@ import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35'
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
-import { createSectionDualView } from './section-dual-view.js?v=36';
+import { createSectionDualView } from './section-dual-view.js?v=75';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=69';
@@ -1885,17 +1885,18 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       if (state.mode === 'off') { if (previousSectionState?.mode !== 'off') { viewMode = 'libre'; updateViewButtons(); } previousSectionState = state; return; }
       if (printWorkspace?.active) return;
       const anchor = new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(zones[activeZoneIdx]?.origin || new THREE.Vector3());
-      const changed = !previousSectionState || state.mode !== previousSectionState.mode || state.azimuth !== previousSectionState.azimuth || viewMode !== 'seccion';
+      const entering = !previousSectionState || state.mode !== previousSectionState.mode || viewMode !== 'seccion';
+      const changed = entering || state.azimuth !== previousSectionState.azimuth;
       rotX = rotY = 0; sceneGroup.rotation.set(0, 0, 0); sceneGroup.position.set(0, 0, 0); autoRotate = false;
       sceneGroup.updateMatrixWorld(true);
       if (changed) {
-        pivotLocal.copy(anchor); pivotWorld.copy(anchor); panX = anchor.x; panY = anchor.y; panZ = anchor.z;
+        if (entering) { pivotLocal.copy(anchor); pivotWorld.copy(anchor); panX = anchor.x; panY = anchor.y; panZ = anchor.z; }
         sectionViewNormal.copy(state.mode === 'bank' ? cadUp : new THREE.Vector3(Math.cos(state.azimuth * Math.PI / 180), -Math.sin(state.azimuth * Math.PI / 180), 0).transformDirection(cadToScene));
         sectionViewUp.copy(state.mode === 'bank' ? referenceAxes(THREE, profileAzimuth, false).up : cadUp);
         viewMode = 'seccion';
         const box = new THREE.Box3();
         for (const model of zones[activeZoneIdx]?.models || []) if (model.mesh && model.visible) box.expandByObject(model.mesh);
-        if (!box.isEmpty()) {
+        if (entering && !box.isEmpty()) {
           const horizontal = sectionViewUp.clone().cross(sectionViewNormal).normalize(), p = new THREE.Vector3(); let half = 1;
           const aspect = Math.max(.01, renderer.domElement.clientWidth / Math.max(1, container.clientHeight));
           for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
