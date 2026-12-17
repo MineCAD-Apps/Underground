@@ -26,8 +26,10 @@ export function sectionStations(start,end,spacing) {
 }
 
 export function createSectionReview({zone,models,onGenerated,onDesign}) {
-  const dialog=document.createElement('dialog');dialog.className='bl-detected';dialog.style.width='min(1000px,96vw)';dialog.setAttribute('aria-label','Secciones de evaluación BL');
+  const dialog=document.createElement('dialog');dialog.className='bl-detected bl-section-review';dialog.style.width='min(1000px,96vw)';dialog.setAttribute('aria-label','Secciones de evaluación BL');
   dialog.innerHTML='<h2>Secciones de evaluación BL</h2><p>Contornos de las superficies recortadas. No representan todavía el límite final del rebaje ni incluyen barrenos.</p><div class="bl-section-fields" style="display:flex;gap:12px;flex-wrap:wrap"><label>Inicio (m) <input name="start" type="number" step="any"></label><label>Fin (m) <input name="end" type="number" step="any"></label><label>Separación (m) <input name="spacing" type="number" min="0.1" value="2" step="any"></label><button data-section="generate">Generar secciones</button></div><p class="section-status" role="status"></p><label>Sección <select name="section"></select></label><canvas style="width:100%;height:390px;background:#fff;border-radius:5px;margin-top:12px" width="1200" height="650" aria-label="Contornos de la sección transversal"></canvas><footer><button data-section="pdf-current" disabled>PDF de esta sección</button><button data-section="pdf" disabled>PDF de todas las secciones</button><button data-section="close">Cerrar</button></footer>';
+  const heading=dialog.querySelector('h2'),header=document.createElement('div');header.className='bl-section-header';heading.before(header);header.append(heading);const back=document.createElement('button');back.type='button';back.textContent='Volver al editor BL';back.dataset.section='back';header.append(back);
+  const help=document.createElement('p');help.textContent='Guarda el contorno para aplicar su edición. Al volver al editor BL, pulsa Guardar rebaje para conservar las secciones y los contornos.';header.after(help);
   document.body.append(dialog);const $=s=>dialog.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d');let sections=[],contourEditor=null,frame=null,frameStation=null;
   const savedContour=section=>zone.rebaje?.sections.find(s=>Math.abs(s.station-section.station)<1e-7)?.contour||[];
   let first=Infinity,last=-Infinity;
@@ -88,5 +90,5 @@ export function createSectionReview({zone,models,onGenerated,onDesign}) {
   }catch(error){$('.section-status').textContent=error.message;}}
   $('[data-section=pdf]').onclick=()=>exportPDF();$('[data-section=pdf-current]').onclick=()=>exportPDF(true);
   contourEditor=createSectionContourEditor({zone,dialog,canvas,getSection:()=>sections[Number($('[name=section]').value)],redraw:draw,onDesign,onStatus:text=>{$('.section-status').textContent=text;}});
-  $('[data-section=close]').onclick=()=>{if(contourEditor.canLeave())dialog.close();};dialog.addEventListener('cancel',event=>{if(!contourEditor.canLeave())event.preventDefault();});dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+  const close=()=>{if(contourEditor.canLeave())dialog.close();};$('[data-section=back]').onclick=close;$('[data-section=close]').onclick=close;dialog.addEventListener('cancel',event=>{if(!contourEditor.canLeave())event.preventDefault();});dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }

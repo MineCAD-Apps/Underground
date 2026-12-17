@@ -1,5 +1,5 @@
 import {validatePolygon,longitudinal,parseZone,parseDrilling} from './bl-zone-geometry.js';
-import {createSectionReview} from './bl-zone-sections.js';
+import {createSectionReview} from './bl-zone-sections.js?v=74';
 import {SOURCE_ROLES,buildRebaje,asciiSTL,designBasis,sectionToCAD} from './bl-rebaje-geometry.js';
 import {createBlastProject,blastBasis} from './bl-blast-exchange.js';
 

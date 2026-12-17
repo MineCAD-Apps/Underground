@@ -688,7 +688,7 @@
 <script src="./vendor/LineMaterial.js"></script>
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
-import { createBLZoneEditor } from './bl-zone-editor.js?v=73';
+import { createBLZoneEditor } from './bl-zone-editor.js?v=74';
 import { dashboardFitHeight } from './dashboard-camera.js?v=65';
 import { createDashboardBridge } from './dashboard-embed.js?v=70';
 import { createUtilityLayers } from './utility-layers.js?v=63';
@@ -827,7 +827,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
       const label=document.createElement('label');label.style.cssText='display:flex;gap:6px;align-items:center;font-size:12px;margin:8px 0';const check=document.createElement('input');check.type='checkbox';check.checked=true;check.onchange=()=>{mesh.visible=check.checked;};label.append(check,document.createTextNode(model.name));list.append(label);
     }
   }
-  const blStyles = document.createElement('link');blStyles.rel='stylesheet';blStyles.href='./bl-zone-editor.css?v=73';document.head.append(blStyles);
+  const blStyles = document.createElement('link');blStyles.rel='stylesheet';blStyles.href='./bl-zone-editor.css?v=74';document.head.append(blStyles);
   const blEditor = createBLZoneEditor({
     zone:()=>zones[activeZoneIdx],mines:()=>zones.map(z=>z.name),azimuth:()=>profileAzimuth,
     async setMine(name){const idx=zones.findIndex(z=>z.name===name);if(idx<0)throw Error('Mina no disponible.');await loadZone(idx);},onSaved:showBLResult
