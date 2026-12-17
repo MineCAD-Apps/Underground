@@ -1,6 +1,14 @@
-const CACHE = 'visor-mina-v70-tamano-etiquetas';
+const CACHE = 'visor-mina-v73-voladuras';
 
 const PRECACHE = [
+  './bl-zone-editor.js?v=73',
+  './bl-zone-editor.css?v=73',
+  './bl-blast-exchange.js',
+  './bl-rebaje-geometry.js',
+  './bl-section-contour.js',
+  './bl-zone-geometry.js',
+  './bl-zone-worker.js',
+  './bl-zone-sections.js',
   './',
   './index.html',
   './dashboard-activity.js?v=70',
