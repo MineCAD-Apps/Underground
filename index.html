@@ -513,7 +513,7 @@
 .dashboard-embed body>header,.dashboard-embed #sidebar,.dashboard-embed #tools-panel,.dashboard-embed #hud,.dashboard-embed #stats-badge,.dashboard-embed #zone-label,.dashboard-embed #labels-overlay{display:none!important}.dashboard-embed #main{height:100vh;flex:1}.dashboard-embed #canvas-container{width:100%;height:100%;margin:0}.dashboard-embed #canvas-container>canvas{touch-action:none}.dashboard-embed body{height:100vh;overflow:hidden}
   </style>
 <script>if(new URLSearchParams(location.search).get('dashboard')==='1')document.documentElement.classList.add('dashboard-embed');</script>
-<link rel="stylesheet" href="minecad-theme.css?v=76"></head>
+<link rel="stylesheet" href="minecad-theme.css?v=77"></head>
 <body>
 
 <!-- TOPBAR -->
@@ -567,12 +567,15 @@
     <div id="labels-overlay"></div>
   </div>
   <aside id="tools-panel" aria-label="Herramientas del visor">
-    <button id="btn-bl-zone" type="button" class="ctrl-btn" style="margin:10px;width:calc(100% - 20px)">Editor BL · Zona de evaluación</button>
-    <div class="sidebar-section">Herramientas</div><button id="btn-prepare-print" type="button" class="ctrl-btn" aria-pressed="false" style="margin:10px;width:calc(100% - 20px)">Preparar impresión</button>
+    <div id="viewer-view-controls">
+    <div class="viewer-actions-grid">
+    <button id="btn-bl-zone" type="button" class="ctrl-btn" aria-label="Editor BL · Zona de evaluación" title="Editor BL · Zona de evaluación">Editor BL</button>
+    <button id="btn-prepare-print" type="button" class="ctrl-btn" aria-pressed="false">Preparar impresión</button>
+    </div>
     <div id="network-controls" aria-label="Redes de mina">
       <button class="ctrl-btn network-btn" id="utility-bombeo" type="button" aria-pressed="false">Bombeo</button>
-      <button class="ctrl-btn network-btn" id="utility-instalacion-electrica" type="button" aria-pressed="false">Instalación eléctrica</button>
-      <button class="ctrl-btn network-btn" id="utility-rutas-acarreo" type="button" aria-pressed="false">Rutas de acarreo</button>
+      <button class="ctrl-btn network-btn" id="utility-instalacion-electrica" type="button" aria-pressed="false" aria-label="Instalación eléctrica" title="Instalación eléctrica">Eléctrica</button>
+      <button class="ctrl-btn network-btn" id="utility-rutas-acarreo" type="button" aria-pressed="false" aria-label="Rutas de acarreo" title="Rutas de acarreo">Acarreo</button>
       <p id="network-status" role="status"></p>
     </div>
 
@@ -634,49 +637,31 @@
         <button class="ctrl-btn" id="btn-hide-all">Ocultar todo</button>
       </div>
     </div>
-    <section id="section-controls" aria-label="Secciones de mina">
-      <div class="sidebar-section">Secciones</div>
-      <label class="section-field">Tipo de sección
-        <select id="section-mode">
-          <option value="off">Desactivada</option>
-          <option value="transverse">Transversal</option>
-          <option value="bank">Por cota / banco</option>
-        </select>
-      </label>
-      <div id="section-transverse" hidden>
-        <label class="section-field">Azimuth de la línea (°)
-          <input id="section-azimuth" type="number" value="90" step="any" />
-        </label>
-        <p class="section-help">0° norte · 90° este · sentido horario</p>
-        <button id="section-pick" type="button" class="ctrl-btn" aria-pressed="false">Seleccionar punto en la planta</button>
-        <input id="section-x" type="hidden" value="0" />
-        <input id="section-y" type="hidden" value="0" />
+    <div class="section-entry"><button id="section-enter" type="button" class="ctrl-btn section-mode-action" aria-controls="section-controls" aria-expanded="false">Seccionar</button></div>
+    </div>
+    <section id="section-controls" aria-label="Secciones de mina" hidden>
+      <button id="section-exit" type="button" class="ctrl-btn section-mode-action">Salir de seccionar</button>
+      <div class="section-type-switch" role="group" aria-label="Tipo de sección">
+        <button id="section-type-transverse" type="button" class="ctrl-btn" aria-pressed="false">Transversal</button>
+        <button id="section-type-bank" type="button" class="ctrl-btn" aria-pressed="false">Banco</button>
       </div>
-      <div id="section-bank" hidden>
-        <label class="section-field">Elevación Z (AutoCAD)
-          <input id="section-z" type="number" step="any" value="0" />
-        </label>
+      <div class="section-reference-fields">
+        <button id="section-pick" type="button" class="ctrl-btn" aria-pressed="false">Seleccionar punto</button>
+        <div id="section-transverse" hidden><label class="section-field">Azimuth (°)<input id="section-azimuth" type="number" value="90" step="any" title="0° norte · 90° este · sentido horario" /></label></div>
+        <div id="section-bank" hidden><label class="section-field">Elevación Z<input id="section-z" type="number" step="any" value="0" /></label></div>
       </div>
+      <input id="section-x" type="hidden" value="0" /><input id="section-y" type="hidden" value="0" />
       <div id="section-limits" hidden>
-        <div class="section-limit">
-          <label><input id="section-front-on" type="checkbox" checked /> <span id="section-front-label">Frontal (lado +)</span></label>
-          <label class="section-field">Distancia (m)<input id="section-front-distance" type="number" min="0" step="any" value="0.1" /></label>
+        <div class="section-influences">
+          <div class="section-limit"><label class="section-side-label"><input id="section-front-on" type="checkbox" checked /><span id="section-front-label">Influencia (+)</span></label><label class="section-field">Distancia (m)<input id="section-front-distance" type="number" min="0" step="any" value="0.1" /></label></div>
+          <div class="section-limit"><label class="section-side-label"><input id="section-back-on" type="checkbox" checked /><span id="section-back-label">Influencia (−)</span></label><label class="section-field">Distancia (m)<input id="section-back-distance" type="number" min="0" step="any" value="0.1" /></label></div>
         </div>
-        <div class="section-limit">
-          <label><input id="section-back-on" type="checkbox" checked /> <span id="section-back-label">Posterior (lado −)</span></label>
-          <label class="section-field">Distancia (m)<input id="section-back-distance" type="number" min="0" step="any" value="0.1" /></label>
-        </div>
-        <button id="section-align" type="button" class="ctrl-btn">Ver sección de frente</button>
-        <label class="section-field">Paso de desplazamiento (m)
-          <input id="section-step" type="number" min="0.001" step="any" value="1" />
-        </label>
-        <div class="ctrl-row">
+        <div class="section-step-row">
+          <label class="section-field">Paso (m)<input id="section-step" type="number" min="0.001" step="any" value="1" /></label>
           <button id="section-previous" type="button" class="ctrl-btn" title="Mantén pulsado para repetir">− Retroceder</button>
           <button id="section-next" type="button" class="ctrl-btn" title="Mantén pulsado para repetir">+ Avanzar</button>
         </div>
-        <p class="section-help">Mantén pulsado para avanzar continuamente.</p>
         <p id="section-move-help" class="section-help"></p>
-        <label><input id="section-highlight" type="checkbox" checked /> Resaltar contornos del corte</label>
       </div>
       <p id="section-status" class="section-help" role="status"></p>
     </section>
@@ -702,7 +687,7 @@ bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=69';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=66';
 import { createViewerPrint } from './viewer-print.js?v=29';
-import { createSectionControls } from './section-controls.js?v=25';
+import { createSectionControls } from './section-controls.js?v=77';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
 
@@ -839,19 +824,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   const sectionViewNormal = new THREE.Vector3();
   const sectionViewUp = new THREE.Vector3();
   const sectionContours = createSectionContours(THREE, renderer, sceneGroup);
-  const sectionControls = createSectionControls(THREE, renderer, sceneGroup, cadToScene, (point, normal, bank) => {
-    cancelHold();
-    rotX = 0; rotY = 0;
-    pivotLocal.copy(point); pivotWorld.copy(point);
-    panX = point.x; panY = point.y; panZ = point.z;
-    sectionViewNormal.copy(normal);
-    sectionViewUp.copy(bank ? referenceAxes(THREE, profileAzimuth, false).up : cadUp);
-    viewMode = 'seccion';
-    buildOrthoCamera(); useOrtho = true;
-    document.getElementById('btn-perspective').classList.remove('active');
-    document.getElementById('btn-ortho').classList.add('active');
-    updateViewButtons();
-  }, picking => {
+  const sectionControls = createSectionControls(THREE, renderer, sceneGroup, cadToScene, picking => {
     container.style.cursor = '';
     if (picking) {
       measureOn = false; clearMeasure();
@@ -2017,7 +1990,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=76', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=77', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

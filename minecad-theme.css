@@ -26,6 +26,30 @@ body { font-size:12px; }
 #network-label-tools .network-help { color:var(--muted); }
 #section-reference,.section-field input,.section-field select { background:#edf3f8; }
 #sidebar,#tools-panel { box-shadow:none; }
+#tools-panel .viewer-actions-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:10px 10px 8px; }
+#tools-panel .viewer-actions-grid .ctrl-btn { margin:0; width:100%; min-width:0; }
+#network-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; padding:8px 10px; }
+#network-controls #network-status { grid-column:1/-1; margin:0; }
+#tools-panel .ctrl-btn { min-height:29px; font-size:10px; padding:5px 6px; }
+#sidebar-controls { gap:6px; padding:8px 10px; }
+#sidebar-controls .ctrl-row { gap:6px; }
+.section-entry { padding:4px 10px 10px; }
+#tools-panel .section-mode-action { background:#e3effb; border-color:#a8c7e6; color:#174e80; width:100%; font-weight:650; }
+#section-controls { padding:10px; border-top:0; }
+#section-controls .section-type-switch { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:9px 0; }
+#section-controls .section-type-switch button[aria-pressed=true] { background:#3375c2; color:#fff; border-color:#3375c2; }
+.section-reference-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+#section-controls .section-reference-fields #section-pick { min-height:32px; }
+#section-controls .section-field { margin:0; gap:4px; font-size:10px; }
+#section-controls .section-field input { padding:6px; min-height:30px; font-size:11px; }
+.section-influences { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
+#section-controls .section-limit { margin:0; padding-top:8px; min-width:0; }
+.section-side-label { display:flex; align-items:center; gap:4px; font-size:10px; margin-bottom:6px; white-space:nowrap; }
+.section-side-label input { margin:0; }
+.section-step-row { display:grid; grid-template-columns:58px minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:end; }
+#section-controls .section-step-row .ctrl-btn { min-width:0; min-height:30px; padding:5px 3px; font-size:10px; }
+#section-controls .section-help { font-size:10px; line-height:1.4; color:#62768a; margin:8px 0 0; }
+#section-controls .section-help:empty { display:none; }
 /* The project modules add their own rules after startup. Keep their dialogs on
    the same light surface without recoloring model swatches or geometry. */
 html #annual-projects { border-color:#d8e5ef; }

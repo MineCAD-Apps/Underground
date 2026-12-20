@@ -1,6 +1,8 @@
-const CACHE = 'visor-mina-v76-paleta-minecad';
+const CACHE = 'visor-mina-v77-panel-seccionar';
 
 const PRECACHE = [
+  './minecad-theme.css?v=77',
+  './section-controls.js?v=77',
   './minecad-theme.css?v=76',
   './section-dual-view.js?v=76',
   './bl-zone-editor.js?v=73',

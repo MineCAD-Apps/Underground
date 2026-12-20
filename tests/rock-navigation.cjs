@@ -50,8 +50,8 @@ function cubeStl() {
   await page.click('#utility-bombeo');await page.waitForFunction(()=>window.__rock.mesh.material.opacity===.18&&window.__rock.mesh.material.userData.rockEnabled.value===0);
   assert.equal(await page.evaluate(()=>window.__rock.mesh.material.color.getHex()),0x248bd1);
   await page.click('#utility-bombeo');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
-  await page.selectOption('#section-mode','bank');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0&&!window.__rock.renderer.shadowMap.enabled);
-  await page.selectOption('#section-mode','off');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
+  await page.click('#section-enter');await page.click('#section-type-bank');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0&&!window.__rock.renderer.shadowMap.enabled);
+  await page.click('#section-exit');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===1);
   await page.click('#btn-rock');await page.waitForFunction(()=>window.__rock.mesh.material.userData.rockEnabled.value===0);
   assert.equal(await page.locator('#btn-rock').textContent(),'Textura');
   await page.click('#btn-reset');await page.click('#btn-ortho');

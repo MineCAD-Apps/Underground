@@ -62,9 +62,10 @@ export function bindSectionRepeat(button, move, onStart = () => {}) {
   return stop;
 }
 
-export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onAlign, onPick, onMove = () => {}, onChange = () => {}) {
+export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, onPick, onMove = () => {}, onChange = () => {}) {
   const root = document.getElementById('section-controls');
   const field = name => document.getElementById('section-' + name);
+  const views = document.getElementById('viewer-view-controls');
   let origin = null;
   let picking = false;
   let localPlanes = [];
@@ -73,20 +74,27 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   const stopMovement = () => movementStops.forEach(stop => stop());
   const state = { mode: 'off', azimuth: 90, point: [0, 0, 0],
     front: { enabled: true, distance: 0.1 }, back: { enabled: true, distance: 0.1 } };
+  let lastMode = 'transverse';
 
   function refresh() {
     localPlanes = buildSectionPlanes(THREE, state, cadToScene, origin);
     worldPlanes = localPlanes.map(plane => plane.clone());
     renderer.clippingPlanes = worldPlanes;
     const bank = state.mode === 'bank';
+    const active = state.mode !== 'off';
+    root.hidden = !active;
+    views.hidden = active;
+    field('enter').disabled = !origin;
+    field('enter').setAttribute('aria-expanded', String(active));
+    for (const mode of ['transverse','bank']) field('type-' + mode).setAttribute('aria-pressed', String(state.mode === mode));
     field('transverse').hidden = state.mode !== 'transverse';
     field('bank').hidden = !bank;
     field('limits').hidden = state.mode === 'off';
-    field('front-label').textContent = bank ? 'Superior (+Z)' : 'Frontal (lado +)';
-    field('back-label').textContent = bank ? 'Inferior (−Z)' : 'Posterior (lado −)';
+    field('front-label').textContent = bank ? 'Superior (+Z)' : 'Influencia (+)';
+    field('back-label').textContent = bank ? 'Inferior (−Z)' : 'Influencia (−)';
     field('pick').classList.toggle('active', picking);
     field('pick').setAttribute('aria-pressed', String(picking));
-    field('align').disabled = !origin || state.mode === 'off';
+    field('pick').disabled = !origin || !active;
     for (const direction of ['previous', 'next']) {
       field(direction).disabled = !origin || state.mode === 'off' || picking;
     }
@@ -94,7 +102,7 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     field('next').textContent = bank ? '↑ Subir' : '+ Avanzar';
     field('move-help').textContent = bank ? 'Desplaza la cota Z sin cambiar el espesor del banco.'
       : 'Desplaza perpendicularmente la sección hacia el lado + o −, conservando su azimuth.';
-    field('status').textContent = picking ? 'Toca o haz clic en la ventana de planta de la izquierda para ubicar la sección.'
+    field('status').textContent = picking ? 'Toca o haz clic en la referencia de la izquierda para ubicar la sección.'
       : !origin ? 'Esperando la geometría de la mina.'
       : state.mode === 'off' ? 'Secciones desactivadas.'
       : !localPlanes.length ? 'Ambos límites desactivados: se muestra toda la mina.'
@@ -128,12 +136,21 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
     }
     refresh();
   });
-  field('mode').addEventListener('change', () => {
+  function setMode(mode) {
+    if (!['off','transverse','bank'].includes(mode)) throw Error('Tipo de sección inválido.');
     stopMovement();
     stopPicking();
-    state.mode = field('mode').value;
+    state.mode = mode;
+    if (mode !== 'off') lastMode = mode;
     refresh();
+  }
+  field('enter').addEventListener('click', () => {
+    if (!origin) return;
+    setMode(lastMode);
+    field('type-' + lastMode).focus();
   });
+  field('exit').addEventListener('click', () => { setMode('off'); field('enter').focus(); });
+  for (const mode of ['transverse','bank']) field('type-' + mode).addEventListener('click', () => setMode(mode));
   field('pick').addEventListener('click', () => {
     stopMovement();
     picking = !picking;
@@ -154,14 +171,6 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
       return true;
     }, stopMovement));
   }
-  field('align').addEventListener('click', () => {
-    stopPicking();
-    refresh();
-    const normal = state.mode === 'bank' ? new THREE.Vector3(0, 0, 1)
-      : new THREE.Vector3(Math.cos(state.azimuth * Math.PI / 180), -Math.sin(state.azimuth * Math.PI / 180), 0);
-    onAlign(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(origin),
-      normal.transformDirection(cadToScene), state.mode === 'bank');
-  });
 
   function update() {
     for (let i = 0; i < localPlanes.length; i++) worldPlanes[i].copy(localPlanes[i]).applyMatrix4(sceneGroup.matrixWorld);
@@ -173,8 +182,8 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
   return {
     update, containsWorld,
     get state() { return { ...state, point: [...state.point] }; },
-    setMode(mode) { stopMovement(); stopPicking(); state.mode = mode; field('mode').value = mode; refresh(); },
-    get contourPlanes() { return !field('highlight').checked ? [] : localPlanes; },
+    setMode,
+    get contourPlanes() { return localPlanes; },
     get picking() { return picking; },
     setZone(nextOrigin, azimuth = 90) {
       stopMovement();
@@ -186,7 +195,6 @@ export function createSectionControls(THREE, renderer, sceneGroup, cadToScene, o
         state[side] = { enabled: true, distance: .1 }; field(side + '-on').checked = true;
         field(side + '-distance').value = '.1'; field(side + '-distance').disabled = false;
       }
-      field('mode').value = 'off';
       if (origin) {
         state.point = origin.clone().applyMatrix4(cadToScene.clone().invert()).toArray();
         ['x', 'y', 'z'].forEach((axis, index) => { field(axis).value = state.point[index].toFixed(3); });
