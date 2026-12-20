@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Visor Mina 3D</title>
   <meta name="description" content="Visor de modelos 3D para obras de la mina" />
-  <meta name="theme-color" content="#0d1117" />
+  <meta name="theme-color" content="#edf3f8" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -513,7 +513,7 @@
 .dashboard-embed body>header,.dashboard-embed #sidebar,.dashboard-embed #tools-panel,.dashboard-embed #hud,.dashboard-embed #stats-badge,.dashboard-embed #zone-label,.dashboard-embed #labels-overlay{display:none!important}.dashboard-embed #main{height:100vh;flex:1}.dashboard-embed #canvas-container{width:100%;height:100%;margin:0}.dashboard-embed #canvas-container>canvas{touch-action:none}.dashboard-embed body{height:100vh;overflow:hidden}
   </style>
 <script>if(new URLSearchParams(location.search).get('dashboard')==='1')document.documentElement.classList.add('dashboard-embed');</script>
-</head>
+<link rel="stylesheet" href="minecad-theme.css?v=76"></head>
 <body>
 
 <!-- TOPBAR -->
@@ -696,7 +696,7 @@ import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35'
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
-import { createSectionDualView } from './section-dual-view.js?v=75';
+import { createSectionDualView } from './section-dual-view.js?v=76';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=69';
@@ -735,7 +735,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null, dashboardBridge = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x0d1117);
+  renderer.setClearColor(0xedf3f8);
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
@@ -2017,7 +2017,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=76', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

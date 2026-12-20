@@ -4,7 +4,7 @@ import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 
 export function createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene, getZone, getAzimuth, resizeMain, onState, onPick }) {
   const pane = document.createElement('div'); pane.id = 'section-reference'; pane.hidden = true;
-  const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setClearColor(0x0d1117);
+  const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setClearColor(0xedf3f8);
   const caption = document.createElement('span'); caption.className = 'split-caption';
   const rightCaption = document.createElement('span'); rightCaption.id = 'section-result-caption'; rightCaption.className = 'split-caption'; rightCaption.hidden = true;
   pane.append(renderer.domElement, caption); container.append(pane, rightCaption);

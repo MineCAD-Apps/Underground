@@ -1,0 +1,50 @@
+:root {
+  color-scheme:light;
+  --bg:#edf3f8; --panel:#fff; --border:#d8e5ef;
+  --accent:#3375c2; --accent2:#e3effb; --text:#18334e; --muted:#62768a;
+  --danger:#b8323e; --success:#238451;
+  --sans:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+body { font-size:12px; }
+#topbar { height:40px; padding:0 10px; gap:9px; }
+#topbar .logo { font:600 12px var(--sans); letter-spacing:0; color:var(--text); }
+#topbar .logo img { width:26px; height:26px; }
+#topbar .logo small { font-size:9px; color:var(--muted); }
+#topbar .top-btn { width:29px; height:28px; }
+#topbar .top-btn:hover,.ctrl-btn:hover,.ctrl-btn.active,.zone-item.active { background:#e3effb; color:#245e92; }
+.zone-item:hover,.model-item:hover { background:#edf5fc; }
+.zone-item,.model-item { border-color:var(--border); font-size:11px; }
+.model-name { font-size:10px; }
+.ctrl-btn { background:#f5f8fb; color:var(--text); border-color:var(--border); font-size:11px; padding:6px 7px; }
+.model-item.visible .model-checkbox { background:#e3effb; }
+#loading-overlay { background:#edf3f8eb; }
+#stats-badge { background:#fffffff0; color:var(--muted); }
+.model-label,.split-caption { background:#fffffff0; color:#245e92; border-color:#c3d6e7; box-shadow:0 1px 5px #102b4814; }
+.network-label { background:#fffffff0; color:#18334e; }
+.network-btn.active { background:#18334e; }
+#network-label-tools .network-help { color:var(--muted); }
+#section-reference,.section-field input,.section-field select { background:#edf3f8; }
+#sidebar,#tools-panel { box-shadow:none; }
+/* The project modules add their own rules after startup. Keep their dialogs on
+   the same light surface without recoloring model swatches or geometry. */
+html #annual-projects { border-color:#d8e5ef; }
+html .annual-status,html .annual-dialog p,html #production-tree .plan-info,html #production-tree .plan-status { color:#62768a; }
+html #production-tree .plan-month { border-color:#d8e5ef; }
+html .annual-actions button,html .annual-toolbar button,html .annual-dialog button,html .annual-dialog select,html .annual-toolbar input,html .annual-toolbar select { background:#f5f8fb; color:#18334e; border-color:#c3d6e7; }
+html .annual-dialog { background:#fff; color:#18334e; border-color:#c3d6e7; }
+html .annual-dialog th { background:#edf3f8; color:#18334e; }
+html .annual-dialog td,html .annual-dialog th,html .annual-gantt-grid,html .annual-gantt-labels,html .annual-gantt-labels>div { border-color:#d8e5ef; }
+html .annual-issues,html #production-tree .plan-warning { color:#805817; }
+html .annual-cursor { background:#3375c2; }
+html .bl-zone,html .bl-detected { background:#f5f8fb; color:#18334e; border-color:#c3d6e7; font-size:12px; }
+html .bl-zone header,html .bl-zone .bl-view,html .bl-detected .bl-model { background:#fff; color:#18334e; border-color:#d8e5ef; }
+html .bl-zone h2,html .bl-detected h2 { font-size:16px; }
+html .bl-zone button,html .bl-zone input,html .bl-zone select,html .bl-detected input:not([type=checkbox]),html .bl-detected select { background:#fff; color:#18334e; border-color:#b8ccdd; }
+html .bl-zone button.active,html .bl-zone .bl-primary { background:#e3effb; color:#245e92; border-color:#3375c2; }
+html .bl-zone .bl-note,html .bl-coordinates,html .bl-detected p,html .bl-detected small { color:#62768a; }
+html .bl-zone .bl-status { color:#245e92; }html .bl-zone .bl-status.error { color:#b8323e; }
+html .bl-detected .bl-model.highlight { background:#fff0cf; border-color:#d39327; }
+html .bl-zone .bl-library,html .bl-zone .bl-section-row { border-color:#d8e5ef; }
+html .bl-zone canvas { border-color:#c3d6e7; }
+@media(max-width:600px){#topbar .logo strong{font-size:11px}.zone-item,.model-item{font-size:12px}#sidebar{box-shadow:4px 0 20px #102b4833}}
