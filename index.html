@@ -1377,7 +1377,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   /* ═══════════════════════════════════════════════
      FIT CAMERA to all visible meshes
   ═══════════════════════════════════════════════ */
-  function fitCamera() {
+  function fitCamera(visibleOnly = false) {
     viewMode = 'libre';
     orbitNeedsCenter = true;
     updateViewButtons();
@@ -1391,7 +1391,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     const box = new THREE.Box3();
     let hasAny = false;
     zones.forEach(z => z.models.forEach(m => {
-      if (m.mesh) { box.expandByObject(m.mesh); hasAny = true; }
+      if (m.mesh && (!visibleOnly || (m.visible && m.mesh.visible))) { box.expandByObject(m.mesh); hasAny = true; }
     }));
     hasAny = surfaceLayers.expandBounds(box) || hasAny;
     hasAny = weeklyPlan?.expandBounds(box) || hasAny;
@@ -1620,8 +1620,19 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   function selectView(mode) {
     if (sectionDual?.active) sectionControls.setMode('off');
     cancelHold();
-    const bounds=fitCamera();
+    const bounds=fitCamera(true);
     viewMode = mode;
+    autoRotate = false;
+    if (bounds && !bounds.isEmpty() && ['planta', 'longitudinal'].includes(mode)) {
+      const azimuth = THREE.MathUtils.degToRad(profileAzimuth);
+      const normal = mode === 'planta' ? cadUp.clone()
+        : cadEast.clone().multiplyScalar(Math.cos(azimuth)).addScaledVector(cadNorth, -Math.sin(azimuth));
+      const up = mode === 'planta' ? referenceAxes(THREE, profileAzimuth, false).up : cadUp;
+      const height = dashboardFitHeight(THREE, bounds, normal, up,
+        Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight));
+      baseDist = height / 1.1;
+      zoom = 1;
+    }
     if (sectionDual?.active) sectionDual.setState(sectionControls.state, sectionControls.picking);
     buildOrthoCamera();
     useOrtho = true;
@@ -1990,7 +2001,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=78', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=79', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

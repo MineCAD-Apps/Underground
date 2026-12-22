@@ -5,13 +5,34 @@ const points=[[0,0,0],[200,0,0],[200,200,0],[0,200,0],[0,0,30],[200,0,30],[200,2
 const stl='solid test\n'+faces.map(f=>'facet normal 0 0 1\nouter loop\n'+f.map(i=>'vertex '+points[i].join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid';
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.MINECAD_CHROMIUM_EXECUTABLE,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
 const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1440,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('**/Proy_Diseno_General.json',r=>r.fulfill({status:404,body:''}));
+await page.route('**/*.xlsx',r=>r.fulfill({status:404,body:''}));
+await page.route('**/superficie.json',r=>r.fulfill({status:404,body:''}));
 await page.route('https://api.github.com/**',r=>r.fulfill({json:[]}));await page.route('**/models.json',r=>r.fulfill({json:{models:['synthetic.stl']}}));await page.route('**/synthetic.stl',r=>r.fulfill({body:stl}));
-await page.route('**/vendor/three.min.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'vendor/three.min.js'),'utf8')+`;(()=>{const R=THREE.WebGLRenderer;THREE.WebGLRenderer=function(...args){const self=new R(...args),render=self.render;self.render=function(scene,camera){const result=render.call(this,scene,camera);if(self.domElement.parentElement?.id==='canvas-container'&&scene.children.some(o=>o.isAmbientLight))window.__sectionUiCamera={direction:camera.getWorldDirection(new THREE.Vector3()).toArray(),planes:self.clippingPlanes.length,constants:self.clippingPlanes.map(p=>p.constant)};if(self.domElement.parentElement?.id==='section-reference'&&scene.children.some(o=>o.isAmbientLight)){const v=new THREE.Vector3(0,-7.5,0).project(camera),r=self.domElement.getBoundingClientRect();window.__bankTarget={x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};}return result};return self};THREE.WebGLRenderer.prototype=R.prototype})();`}));
+await page.route('**/vendor/three.min.js',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'vendor/three.min.js'),'utf8')+`;(()=>{const R=THREE.WebGLRenderer;THREE.WebGLRenderer=function(...args){const self=new R(...args),render=self.render;self.render=function(scene,camera){const result=render.call(this,scene,camera);if(self.domElement.parentElement?.id==='canvas-container'&&scene.children.some(o=>o.isAmbientLight))window.__sectionUiCamera={direction:camera.getWorldDirection(new THREE.Vector3()).toArray(),planes:self.clippingPlanes.length,constants:self.clippingPlanes.map(p=>p.constant),height:camera.top*2,aspect:self.domElement.clientWidth/self.domElement.clientHeight};if(self.domElement.parentElement?.id==='section-reference'&&scene.children.some(o=>o.isAmbientLight)){const v=new THREE.Vector3(0,-7.5,0).project(camera),r=self.domElement.getBoundingClientRect();window.__bankTarget={x:r.left+(v.x+1)*r.width/2,y:r.top+(1-v.y)*r.height/2};}return result};return self};THREE.WebGLRenderer.prototype=R.prototype})();`}));
 await page.route('**/section-contours.js?*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'section-contours.js'),'utf8').replace('export function createSectionContours(','function originalContours(')+'\nexport function createSectionContours(...args){const api=originalContours(...args),render=api.render;api.render=function(camera,models,planes){window.__sectionContourPlanes=planes.length;return render.call(api,camera,models,planes);};return api;}'}));
 await page.goto('http://127.0.0.1:'+server.address().port+'/?zone=Unificacion');await page.waitForFunction(()=>document.querySelector('#loading-overlay.hidden'));
 assert(await page.getByRole('button',{name:'Seccionar',exact:true}).isVisible());assert.equal(await page.locator('#section-controls').isVisible(),false);assert.equal(await page.locator('#section-align,#section-highlight,#section-mode').count(),0);
 const serviceBoxes=await page.locator('#network-controls>button').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().top));assert(serviceBoxes.every(y=>Math.abs(y-serviceBoxes[0])<1),'three utility buttons share a row');
 if(process.env.MINECAD_TEST_OUTPUT)await page.screenshot({path:process.env.MINECAD_TEST_OUTPUT+'-vistas.png',fullPage:true});
+
+async function assertExtent(mode){
+ await page.click(mode==='planta'?'#btn-plan':'#btn-longitudinal');
+ await page.waitForFunction(()=>Number.isFinite(window.__sectionUiCamera?.height));await page.waitForTimeout(80);
+ const camera=await page.evaluate(()=>window.__sectionUiCamera),projected=200*(Math.cos(Math.PI/12)+Math.sin(Math.PI/12));
+ const expected=Math.max(mode==='planta'?projected:30,projected/camera.aspect)*1.12;
+ assert(Math.abs(camera.height-expected)<.01,mode+' fits projected bounds: '+JSON.stringify({camera,expected}));
+ return camera.height;
+}
+for(const mode of ['planta','longitudinal']){
+ const fitted=await assertExtent(mode),canvas=await page.locator('#canvas-container>canvas').boundingBox();
+ await page.mouse.move(canvas.x+canvas.width/2,canvas.y+canvas.height/2);await page.mouse.wheel(0,500);await page.waitForTimeout(100);
+ assert.notEqual(await page.evaluate(()=>window.__sectionUiCamera.height),fitted,'manual zoom changes scale');
+ assert.equal(await assertExtent(mode),fitted,'pressing view again restores extent');
+}
+await page.setViewportSize({width:390,height:844});await page.click('#btn-tools-toggle');await assertExtent('planta');await assertExtent('longitudinal');
+await page.setViewportSize({width:1440,height:900});
+
 await page.getByRole('button',{name:'Seccionar',exact:true}).click();assert.equal(await page.locator('#viewer-view-controls').isVisible(),false);assert(await page.getByRole('button',{name:'Salir de seccionar',exact:true}).isVisible());
 await page.waitForFunction(()=>window.__sectionUiCamera?.planes===2&&window.__sectionContourPlanes===2);assert.equal(await page.locator('#section-type-transverse').getAttribute('aria-pressed'),'true');
 const initial=await page.evaluate(()=>window.__sectionUiCamera.direction);await page.fill('#section-azimuth','30');await page.waitForFunction(before=>window.__sectionUiCamera.direction.some((n,i)=>Math.abs(n-before[i])>.1),initial);
@@ -45,5 +66,5 @@ await page.fill('#section-step','0');await page.click('#section-next');assert.eq
 if(process.env.MINECAD_TEST_OUTPUT)await page.screenshot({path:process.env.MINECAD_TEST_OUTPUT+'-seccion.png',fullPage:true});
 await page.click('#section-exit');await page.waitForFunction(()=>window.__sectionUiCamera.planes===0&&window.__sectionContourPlanes===0);assert(await page.locator('#viewer-view-controls').isVisible());assert.equal(await page.locator('#section-reference').isVisible(),false);
 await page.setViewportSize({width:390,height:844});await page.click('#btn-tools-toggle');await page.click('#section-enter');await page.click('#section-type-transverse');assert(await page.locator('#section-controls').isVisible());assert.equal(await page.locator('#section-controls').evaluate(e=>e.scrollWidth>e.clientWidth),false);await page.click('#section-exit');assert(await page.locator('#viewer-view-controls').isVisible());
-assert.deepEqual(errors,[]);console.log('PASS: compact view/section modes, aligned input rows, automatic front orientation for both types and azimuth, always-on contours, object Z picking without XY changes, actual bank clipping displacement, repeated/keyboard movement, empty/drag rejection, exit cleanup and mobile panel.');
+assert.deepEqual(errors,[]);console.log('PASS: plant/profile extent with viewport aspect and repeated reset on desktop/mobile, compact view/section modes, aligned input rows, automatic front orientation for both types and azimuth, always-on contours, object Z picking without XY changes, actual bank clipping displacement, repeated/keyboard movement, empty/drag rejection, exit cleanup and mobile panel.');
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});

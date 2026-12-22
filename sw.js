@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v78-banco-cota';
+const CACHE = 'visor-mina-v79-encuadre-vistas';
 
 const PRECACHE = [
   './minecad-theme.css?v=77',

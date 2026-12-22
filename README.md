@@ -175,3 +175,7 @@ del objeto pulsado en la referencia longitudinal izquierda; un clic vacío
 no cambia la sección. Bajar/Subir desplazan esa cota por el paso indicado,
 sin modificar XY ni el espesor. Mantener pulsado repite el desplazamiento;
 estos botones también permiten abandonar una selección de punto pendiente.
+
+Planta y Longitudinal incluyen encuadre automático de las capas visibles,
+según su proyección, azimuth y proporción del área del visor, con un margen
+del 12 %. Volver a pulsar cualquiera de estos botones restaura ese encuadre.
