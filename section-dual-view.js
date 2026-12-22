@@ -44,7 +44,7 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
   }
   pane.addEventListener('pointerdown', event => {
     if (![0, 1].includes(event.button)) return; event.preventDefault(); pane.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); start = { x: event.clientX, y: event.clientY, moved: false };
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY }); start = { x: event.clientX, y: event.clientY, moved: false, button: event.button };
     if (pointers.size === 2) { pinch = pinchState(); start.moved = true; }
   });
   pane.addEventListener('pointermove', event => {
@@ -56,12 +56,20 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
     halfHeight = Math.max(.01, Math.min(1e7, halfHeight));
   });
   const end = event => {
-    if (event.type === 'pointerup' && state.mode === 'transverse' && picking && start && !start.moved && pointers.size === 1) {
+    if (event.type === 'pointerup' && picking && start && start.button === 0 && !start.moved && pointers.has(event.pointerId) && pointers.size === 1) {
       const rect = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2), camera);
-      const normal = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene).transformDirection(sceneGroup.matrixWorld);
-      const anchor = sceneGroup.localToWorld(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(getZone().origin));
-      const hit = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor), new THREE.Vector3());
+      let hit;
+      if (state.mode === 'bank') {
+        // The longitudinal reference shows the whole mine, without section clipping.
+        const meshes = (getZone()?.models || []).filter(model => model.visible && model.mesh).map(model => model.mesh);
+        const visible = object => { for (let node = object; node; node = node.parent) if (!node.visible) return false; return true; };
+        hit = ray.intersectObjects(meshes, true).find(intersection => visible(intersection.object))?.point;
+      } else {
+        const normal = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene).transformDirection(sceneGroup.matrixWorld);
+        const anchor = sceneGroup.localToWorld(new THREE.Vector3(...state.point).applyMatrix4(cadToScene).sub(getZone().origin));
+        hit = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(normal, anchor), new THREE.Vector3());
+      }
       if (hit) onPick(sceneGroup.worldToLocal(hit));
     }
     pointers.delete(event.pointerId); pinch = null;

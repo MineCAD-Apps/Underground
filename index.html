@@ -681,13 +681,13 @@ import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35'
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
-import { createSectionDualView } from './section-dual-view.js?v=76';
+import { createSectionDualView } from './section-dual-view.js?v=78';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=69';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=66';
 import { createViewerPrint } from './viewer-print.js?v=29';
-import { createSectionControls } from './section-controls.js?v=77';
+import { createSectionControls } from './section-controls.js?v=78';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
 
@@ -1990,7 +1990,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=77', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=78', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

@@ -169,3 +169,9 @@ El avance real recibido del tablero tiene una representación independiente;
 no sustituye ni recalcula el plan. Los equipos son referencias simbólicas
 de la obra reportada, sin posicionamiento en tiempo real. Las líneas y
 mediciones no vinculadas se identifican en el tablero.
+
+En Seccionar → Banco, «Seleccionar punto» toma únicamente la cota Z
+del objeto pulsado en la referencia longitudinal izquierda; un clic vacío
+no cambia la sección. Bajar/Subir desplazan esa cota por el paso indicado,
+sin modificar XY ni el espesor. Mantener pulsado repite el desplazamiento;
+estos botones también permiten abandonar una selección de punto pendiente.
