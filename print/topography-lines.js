@@ -48,10 +48,10 @@ export function createTopography({ THREE, getOrigin }) {
     bounds(viewId = 'profile') { if (viewId === 'profile') return box; const result = new THREE.Box3(); for (const line of lines) if (line.visible && line.view === 'both') for (const p of line.points) result.expandByPoint(new THREE.Vector3(...p)); return result; },
     snapshot() { return lines; },
     count() { return { total: lines.length, visible: lines.filter(l => l.visible).length }; },
-    draw(view, ctx, light, monochrome = false) {
+    draw(view, ctx, light, monochrome = false, values = lines) {
 
       ctx.save(); ctx.lineWidth = 1;
-      for (const group of projectTopography(THREE, lines, view.camera, view.width, view.height, view.id)) {
+      for (const group of projectTopography(THREE, values, view.camera, view.width, view.height, view.id)) {
         const color = monochrome || (light && group.color === 0xffffff) ? 0 : group.color;
         ctx.strokeStyle = '#' + color.toString(16).padStart(6, '0'); ctx.beginPath();
         for (const [a, b] of group.segments) { ctx.moveTo(...a); ctx.lineTo(...b); }

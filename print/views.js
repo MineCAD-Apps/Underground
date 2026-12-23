@@ -1,3 +1,4 @@
+import {createElevationFilter} from './elevation-filter.js';
 import { createCadReceiver } from './cad-receiver.js';
 import { createSilhouetteRenderer } from './silhouette-renderer.js';
 import { alignViewToReference } from './align-views.js';
@@ -14,7 +15,18 @@ const north = new THREE.Vector3(0, 1, 0).transformDirection(cadToScene);
 const up = new THREE.Vector3(0, 0, 1).transformDirection(cadToScene);
 const originCAD = new THREE.Vector3();
 let models = [], azimuth = 90, background = 0x0d1117, receiving = false, scheduled = false, errors = [];
-let monochrome = false;
+let monochrome = false, annualVisible = false, elevationDrawing = '', elevationMin = -Infinity, elevationMax = Infinity;
+const elevation = createElevationFilter(THREE);
+function printModels(){return elevation.models(models.map(m=>m.kind==='annual'?{...m,visible:annualVisible,dashed:true}:m),originCAD.z).sort((a,b)=>(a.kind==='annual'?-1:0)-(b.kind==='annual'?-1:0));}
+function printTopography(){return elevation.lines(topography.snapshot(),originCAD.z);}
+function setElevation(){
+  const a=el('topo-z-min'),b=el('topo-z-max'),lo=a.value.trim()===''?-Infinity:a.valueAsNumber,hi=b.value.trim()===''?Infinity:b.valueAsNumber,valid=a.validity.valid&&b.validity.valid&&!Number.isNaN(lo)&&!Number.isNaN(hi)&&lo<=hi;
+  for(const input of [a,b])input.setAttribute('aria-invalid',String(!valid));if(!valid){el('status').textContent='La cota mínima debe ser menor o igual a la máxima.';return;}
+  elevationMin=lo;elevationMax=hi;elevation.setRange(lo,hi);status();invalidate();
+}
+el('topo-z-min').addEventListener('change',setElevation);el('topo-z-max').addEventListener('change',setElevation);
+el('topo-z-clear').onclick=()=>{el('topo-z-min').value=el('topo-z-max').value='';setElevation();};
+el('annual-toggle').onclick=()=>{annualVisible=!annualVisible;el('annual-toggle').textContent=annualVisible?'Ocultar plan anual':'Mostrar plan anual';el('annual-toggle').setAttribute('aria-pressed',String(annualVisible));status();invalidate();};
 const views = ['plan', 'profile'].map(id => {
   const node = el(id), canvas = node.querySelector('canvas');
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 1000000);
@@ -26,14 +38,18 @@ const views = ['plan', 'profile'].map(id => {
 const mining = createMiningPlan({ THREE, getOrigin: () => originCAD, invalidate });
 let cadSession = null;
 const topography = createTopography({ THREE, getOrigin: () => originCAD });
-const planTools = createPlanTools({ THREE, views, getModels: () => models, getOrigin: () => originCAD, getMining: () => mining.snapshot(), getTopography: () => topography.snapshot(),
+const planTools = createPlanTools({ THREE, views, getModels: () => printModels(), getOrigin: () => originCAD, getMining: () => mining.snapshot(), getTopography: () => printTopography(),
   getMonochrome: () => monochrome,
   getAzimuth: () => azimuth, setStatus: text => { el('status').textContent = text; }, invalidate });
 function drawGrid(view) {
   const ctx = view.gridCanvas.getContext('2d');
   if (!view.grid.enabled) ctx.clearRect(0, 0, view.width, view.height);
   else drawCoordinateGrid(ctx, gridForView(THREE, view, originCAD), view.width, view.height, monochrome || background === 0xffffff, monochrome);
-  topography.draw(view, ctx, monochrome || background === 0xffffff, monochrome); mining.draw(view, ctx, monochrome || background === 0xffffff, monochrome);
+  mining.draw(view, ctx, monochrome || background === 0xffffff, monochrome);
+  topography.draw(view, ctx, monochrome || background === 0xffffff, monochrome, printTopography());
+  // Transparent contours are composited after weekly bands, so real workings stay legible.
+  ctx.drawImage(view.canvas,0,0,view.width,view.height);
+  ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=monochrome||background===0xffffff?'#ffffff':'#0d1117';ctx.fillRect(0,0,view.width,view.height);ctx.restore();
 }
 function orient(view) {
   const normal = view.id === 'plan' ? up : east.clone().multiplyScalar(Math.cos(azimuth * Math.PI / 180)).addScaledVector(north, -Math.sin(azimuth * Math.PI / 180));
@@ -59,7 +75,7 @@ function requestDraw() {
     if (receiving) return;
     try {
       for (const view of views) if (view.dirty) {
-        orient(view); view.renderer.draw(monochrome ? models.map(m => ({ ...m, color: 0 })) : models, view.camera, monochrome ? 0xffffff : background, view.dragging || view.interacting || dividing ? 1 : 2); drawGrid(view); view.dirty = false;
+        orient(view); view.renderer.draw(monochrome ? printModels().map(m => ({ ...m, color: 0 })) : printModels(), view.camera, null, view.dragging || view.interacting || dividing ? 1 : 2); drawGrid(view); view.dirty = false;
       }
     } catch (error) { el('status').textContent = 'Error al dibujar siluetas: ' + error.message; }
   });
@@ -67,9 +83,9 @@ function requestDraw() {
 function invalidate() { views.forEach(v => { v.dirty = true; }); requestDraw(); }
 function bounds(view) {
   const box = new THREE.Box3();
-  for (const model of models) if (model.visible) box.union(model.geometry.boundingBox);
+  for (const model of printModels()) if (model.visible) box.union(model.geometry.boundingBox);
   box.union(mining.bounds());
-  box.union(topography.bounds(view.id));
+  for(const line of printTopography())if(line.visible&&(view.id==='profile'||line.view==='both'))for(const point of line.points)box.expandByPoint(new THREE.Vector3(...point));
   return box;
 }
 function fit(view) {
@@ -109,26 +125,27 @@ function alignTo(id) {
 }
 function status() {
   const count = topography.count();
-  el('status').textContent = models.filter(m => m.visible).length + '/' + models.length + ' sólidos visibles' + (count.total ? ' · ' + count.visible + '/' + count.total + ' 3DPOLY topográficas' : '') + ' · Arrastra para panear · Rueda para zoom' +
+  el('status').textContent = printModels().filter(m => m.visible).length + '/' + models.length + ' sólidos visibles' + (count.total ? ' · ' + count.visible + '/' + count.total + ' 3DPOLY topográficas' : '') + ' · Arrastra para panear · Rueda para zoom' +
+    ((elevationMin!==-Infinity||elevationMax!==Infinity)?' · Topografía Z '+(Number.isFinite(elevationMin)?elevationMin:'−∞')+' a '+(Number.isFinite(elevationMax)?elevationMax:'+∞'):'') +
     (errors.length ? ' · Omitidos: ' + errors.join(' | ') : '');
 }
 function clear() {
-  for (const model of models) model.geometry.dispose();
+  elevation.clear();for (const model of models) model.geometry.dispose();
   topography.clear();
   setSectionGrid(null);
   models = []; receiving = false; errors = []; el('drawing').textContent = ''; invalidate();
 }
 const receive = createCadReceiver({
-  begin(message) { clear(); setSectionGrid(message.seccionesGeologicas); receiving = true; cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
+  begin(message) { clear();const key=message.drawingKey||message.drawing;if(key!==elevationDrawing){elevationDrawing=key;el('topo-z-min').value=el('topo-z-max').value='';elevationMin=-Infinity;elevationMax=Infinity;elevation.setRange(elevationMin,elevationMax);} setSectionGrid(message.seccionesGeologicas); receiving = true; cadSession = message.session; originCAD.set(...message.origin); planTools.setDrawing(message.drawing); mining.setDrawing(message.drawingKey || message.drawing); mining.clearLines(); receiving = true; el('drawing').textContent = message.drawing; el('status').textContent = 'Recibiendo ' + message.count + ' sólidos…'; },
   model(meta, positions) {
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.applyMatrix4(cadToScene); geometry.computeBoundingBox();
-    models.push({ id: meta.id, layer: meta.layer, color: meta.color, visible: meta.visible, geometry });
+    models.push({ id: meta.id, layer: meta.layer, color: meta.color, visible: meta.visible, kind: meta.kind || 'topografia', dashed: meta.kind==='annual', geometry });
   },
   end(message) {
     receiving = false;
     if (models.length !== message.loaded) throw Error('Transferencia incompleta');
-    errors = message.errors || []; zoomExtents(); status();
+    errors = message.errors || [];el('annual-toggle').disabled=!models.some(m=>m.kind==='annual'); zoomExtents(); status();
   },
   styles(styles) {
     const byId = new Map(styles.map(s => [s.id, s])); let changed = false;

@@ -2,7 +2,7 @@ import { weeklyGrayPalette } from './weekly-grayscale.js';
 import { annotationPanel, annotationPanelLayout, drawAnnotationPanel, groupAnnotationWorks } from './pdf-annotations.js';
 import { weeklyAnchors, WEEK_DATE_STYLE } from './weekly-volumes.js';
 import { gridForView, layoutGridLabels } from './coordinate-grid.js';
-import { projectMiningPlan } from './mining-geometry.js';
+import { projectMiningPlan, PRINT_PLAN_OPACITY } from './mining-geometry.js';
 import { projectTopography } from './topography-lines.js';
 import { combineWorkLegend, layoutWorkMarkers, dateLabelObstacles } from './work-markers.js';
 
@@ -138,13 +138,14 @@ function legendSample(doc, item, x, y, width) {
     doc.text(String(item.number), x + width / 2, y, { align: 'center', baseline: 'middle' }); return;
   }
   doc.setDrawColor(...rgb(printColor(item.color))); doc.setLineWidth(item.hatch ? .18 : .4);
-  if (!item.hatch) { doc.line(x, y, x + width, y); return; }
+  if (!item.hatch) { if(item.dashed)doc.setLineDashPattern([1.5,1],0);doc.line(x, y, x + width, y);if(item.dashed)doc.setLineDashPattern([],0);return; }
   if (item.monochrome) doc.setFillColor(item.grayShade ?? 0); else doc.setFillColor(...rgb(item.color));
   doc.rect(x, y - 1, width, 2, 'F');
 }
 function miningPlanBands(doc, THREE, mining, source, origin, rect, monochrome) {
   if (!mining?.segments.length) return;
   const shades = weeklyGrayPalette(mining.legend);
+  doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:PRINT_PLAN_OPACITY}));
   const projected = projectMiningPlan(THREE, mining.segments, source.camera, origin, source.width, source.height, mining.elevation, source.id).sort((a,b) => a.week.localeCompare(b.week));
   for (const group of projected) {
     if(monochrome)doc.setFillColor(shades.get(group.week) ?? 145);else doc.setFillColor(...rgb(group.color));
@@ -153,7 +154,7 @@ function miningPlanBands(doc, THREE, mining, source, origin, rect, monochrome) {
       doc.lines(points.slice(1).map((p,i) => [p[0]-points[i][0], p[1]-points[i][1]]), points[0][0], points[0][1], [1,1], 'F', true);
     }
   }
-  doc.setDrawColor(45);doc.setLineWidth(.12);
+  doc.restoreGraphicsState();doc.setDrawColor(45);doc.setLineWidth(.12);
   for(const group of projected)for(const [a,b] of group.boundaries||[])doc.line(rect.x+a[0]*rect.w/source.width,rect.y+a[1]*rect.h/source.height,rect.x+b[0]*rect.w/source.width,rect.y+b[1]*rect.h/source.height);
 }
 function workMarkers(doc, THREE, mining, source, origin, rect) {
@@ -241,14 +242,14 @@ export async function createPlanPdf({ THREE, jsPDF, data, options, sources, lege
     for (let i = 0; i < list.length; i++) {
       const source = list[i], box = boxes[i], rect = fitRectangle(source, interiors[i], factor);
       const image = await capture(source, rect);
+      if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
+      miningPlanBands(doc, THREE, mining, source, origin, rect, options.monochrome);
       doc.addImage(image, 'PNG', rect.x, rect.y, rect.w, rect.h, undefined, 'FAST');
       for (const group of projectTopography(THREE, topography, source.camera, source.width, source.height, source.id)) {
         doc.setDrawColor(...rgb(printColor(group.color))); doc.setLineWidth(.18);
         const at = p => [rect.x + p[0] * rect.w / source.width, rect.y + p[1] * rect.h / source.height];
         for (const [a, b] of group.segments) doc.line(...at(a), ...at(b));
       }
-      if (source.grid.enabled) vectorGrid(doc, gridForView(THREE, source, origin), source, rect);
-      miningPlanBands(doc, THREE, mining, source, origin, rect, options.monochrome);
       if ((mining?.labels || mining?.labelPlans?.length) && !mining.blocked) {
         doc.setFont('helvetica', 'normal'); doc.setFontSize(WEEK_DATE_STYLE.pdfPoints);
         for (const anchor of (mining.labelPlans || [mining]).flatMap(plan => weeklyAnchors(THREE, plan, origin, mining.elevation))) {

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v79-encuadre-vistas';
+const CACHE = 'visor-mina-v80-impresion-cotas-anual';
 
 const PRECACHE = [
   './minecad-theme.css?v=77',
@@ -22,12 +22,12 @@ const PRECACHE = [
   './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
   './section-dual-view.js?v=75',
-  './viewer-print.js?v=29',
+  './viewer-print.js?v=80',
   './weekly-plan-layer.js?v=66',
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',
-  './annual-projects.js?v=69',
+  './annual-projects.js?v=80',
   './print/xlsx-reader.js?v=61',
   './print/saved-scenario.js?v=61',
   './print/design-lines.js?v=30',
@@ -58,6 +58,9 @@ const PRECACHE = [
   './print/silhouette-renderer.js',
   './print/topography-lines.js',
   './print/views.js',
+  './print/views.js?v=80',
+  './print/elevation-filter.js',
+  './section-contours.js',
   './print/work-markers.js',
   './print/xlsx-reader.js',
   './print/vendor/jspdf.umd.min.js',

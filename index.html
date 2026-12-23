@@ -684,9 +684,9 @@ import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=78';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
-import { createAnnualProjects } from './annual-projects.js?v=69';
+import { createAnnualProjects } from './annual-projects.js?v=80';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=66';
-import { createViewerPrint } from './viewer-print.js?v=29';
+import { createViewerPrint } from './viewer-print.js?v=80';
 import { createSectionControls } from './section-controls.js?v=78';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=21';
@@ -1899,7 +1899,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   });
   weeklyPlan = createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, fit: fitCamera,
     onChange: () => {printWorkspace?.refreshWeekly();dashboardBridge?.sync();} });
-  annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:()=>{renderModelList();dashboardBridge?.sync();},onAnimationMode:value=>weeklyPlan.setSuppressed(value||dashboardBridge?.embedded)});
+  annualProjects = createAnnualProjects({THREE,sceneGroup,cadToScene,onModelsChange:()=>{renderModelList();dashboardBridge?.sync();printWorkspace?.refreshAnnual();},onAnimationMode:value=>weeklyPlan.setSuppressed(value||dashboardBridge?.embedded)});
   dashboardBridge = createDashboardBridge({THREE,container,sceneGroup,renderer,cadToScene,
     zone:()=>zones[activeZoneIdx],annual:()=>annualProjects,weekly:()=>weeklyPlan,camera:getActiveCamera,mode:()=>viewMode,moved:()=>gestureMoved,resize,
     orthographic(){buildOrthoCamera();useOrtho=true;autoRotate=false;},
@@ -1910,7 +1910,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
   });
   if(dashboardBridge.embedded)new ResizeObserver(resize).observe(container);
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
-    getWeeklyState: () => weeklyPlan.exportState(),
+    getWeeklyState: () => weeklyPlan.exportState(), getAnnualModels: () => annualProjects?.printModels || [],
     getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
@@ -2001,7 +2001,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=79', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=80', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

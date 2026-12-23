@@ -186,12 +186,13 @@ export function hatchPatternLines(polygons, spacing, pattern = 0) {
     return hatchLines(rotated, spacing).map(line => line.map(([x, y]) => [x * c + y * s, -x * s + y * c]));
   });
 }
-export function drawMiningPlan(ctx, projected, monochrome = false, shades = weeklyGrayPalette(projected)) {
-  ctx.save();ctx.globalAlpha=1;
+export const PRINT_PLAN_OPACITY = .55;
+export function drawMiningPlan(ctx, projected, monochrome = false, shades = weeklyGrayPalette(projected), opacity = 1) {
+  ctx.save();ctx.globalAlpha=opacity;
   for(const group of [...projected].sort((a,b)=>String(a.week).localeCompare(String(b.week)))){
     ctx.fillStyle=monochrome?grayHex(shades.get(group.week)??145):'#'+group.color.toString(16).padStart(6,'0');
     ctx.beginPath();for(const polygon of group.polygons){ctx.moveTo(...polygon[0]);polygon.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();}ctx.fill();
   }
-  ctx.strokeStyle=monochrome?'#222222':'#334155';ctx.lineWidth=.65;ctx.beginPath();let hasBoundary=false;
+  ctx.globalAlpha=1;ctx.strokeStyle=monochrome?'#222222':'#334155';ctx.lineWidth=.65;ctx.beginPath();let hasBoundary=false;
   for(const group of projected)for(const [a,b] of group.boundaries||[]){ctx.moveTo(...a);ctx.lineTo(...b);hasBoundary=true;}if(hasBoundary)ctx.stroke();ctx.restore();
 }

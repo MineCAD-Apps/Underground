@@ -45,6 +45,7 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
   dialog.addEventListener('cancel', () => load());
   el('export-pdf').addEventListener('click', async () => {
     if (busy) return;
+    if(document.querySelector('#topo-z-min[aria-invalid=true],#topo-z-max[aria-invalid=true]')){setStatus('Corrige el rango de cotas antes de exportar.');return;}
     const mining = getMining();
     const topography = getTopography();
     if (mining?.blocked) { setStatus(mining.blocked); return; }
@@ -55,7 +56,7 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
     try {
       const monochrome = getMonochrome();
       const data = read(), models = getModels(), printModels = models.map(m => ({ ...m, color: printColor(m.color, monochrome) }));
-      const legend = [...(mining?.legend || []), ...legendEditor.getEntries()];
+      const legend = [...(mining?.legend || []), ...legendEditor.getEntries(),...(models.some(m=>m.kind==='annual'&&m.visible)?[{text:'Plan anual',color:0xff00ff,dashed:true}]:[])];
       const sources = Object.fromEntries(views.map(v => [v.id, { ...v, camera: v.camera.clone(), grid: { ...v.grid } }]));
       const doc = await createPlanPdf({ THREE, jsPDF: window.jspdf.jsPDF, data,
         options: { paper: el('paper').value, layout: el('pdf-layout').value, monochrome },
@@ -64,10 +65,10 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
           const scale = Math.min(rect.w * 200 / 25.4 / source.width, 2600 / source.width, 2600 / source.height);
           const w = Math.max(1, Math.round(source.width * scale)), h = Math.max(1, Math.round(source.height * scale));
           try {
-            source.renderer.resize(w, h); source.renderer.draw(printModels, source.camera, 0xffffff, 2);
+            source.renderer.resize(w, h); source.renderer.draw(printModels, source.camera, null, 2);
             return source.canvas.toDataURL('image/png');
           } finally {
-            source.renderer.resize(source.width, source.height); source.renderer.draw(monochrome ? printModels : models, source.camera, getBackground(), 2);
+            source.renderer.resize(source.width, source.height); source.renderer.draw(monochrome ? printModels : models, source.camera, null, 2);
           }
         }
       });
@@ -77,8 +78,6 @@ export function createPlanTools({ THREE, views, getModels, getOrigin, getAzimuth
     } catch (error) { setStatus('No se pudo exportar: ' + error.message); }
     finally { busy = false; el('export-pdf').disabled = false; invalidate(); }
   });
-  // The canvas background selector uses stable values, so capture restoration does not depend on closure state.
-  function getBackground() { return getMonochrome() || el('background').value === 'light' ? 0xffffff : 0x0d1117; }
   load();
   return { setDrawing(value) { exportGeneration++; preview.close(); drawing = value; load(); legendEditor.setDrawing(value); annotationsEditor.setDrawing(value); } };
 }
