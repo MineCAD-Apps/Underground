@@ -1,3 +1,4 @@
+import { fetchMineData, mappedFile } from './minecad-data.js';
 import { planFilePeriod } from './print/plan-file.js';
 import { createMiningPlan } from './print/mining-plan.js';
 import { normalizeDesignLines } from './print/design-lines.js';
@@ -54,7 +55,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
     if (notice) {const text=document.createElement('p');text.className='plan-status';text.textContent=notice;body.append(text);}
   }
   function url(file) { const result = new URL(file,new URL(zone.path,location.href)); if(result.origin!==location.origin)throw Error('Los planes deben estar en el repositorio de la mina.');return result; }
-  async function json(file, optional = false) {const response=await fetch(url(file),{cache:'no-store'});if(optional && response.status===404)return null;if(!response.ok)throw Error(file+': HTTP '+response.status);return normalizeDesignLines(await response.json());}
+  async function json(file, optional = false) {const target=mappedFile(zone,file);const response=await fetchMineData(url(target),{cache:'no-store'});if(optional && response.status===404&&!/\.mcd$/i.test(target))return null;if(!response.ok)throw Error(file+': HTTP '+response.status);return normalizeDesignLines(await response.json());}
   async function load() {
     const token=++generation, currentZone=zone; plans=[];notice='';status='Consultando planes publicados…';sync();render();
     if(!zone){status='';render();return;}

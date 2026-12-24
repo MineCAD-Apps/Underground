@@ -513,7 +513,7 @@
 .dashboard-embed body>header,.dashboard-embed #sidebar,.dashboard-embed #tools-panel,.dashboard-embed #hud,.dashboard-embed #stats-badge,.dashboard-embed #zone-label,.dashboard-embed #labels-overlay{display:none!important}.dashboard-embed #main{height:100vh;flex:1}.dashboard-embed #canvas-container{width:100%;height:100%;margin:0}.dashboard-embed #canvas-container>canvas{touch-action:none}.dashboard-embed body{height:100vh;overflow:hidden}
   </style>
 <script>if(new URLSearchParams(location.search).get('dashboard')==='1')document.documentElement.classList.add('dashboard-embed');</script>
-<link rel="stylesheet" href="minecad-theme.css?v=77"></head>
+<link rel="stylesheet" href="minecad-theme.css?v=77"><link rel="stylesheet" href="minecad-auth.css"></head>
 <body>
 
 <!-- TOPBAR -->
@@ -533,6 +533,7 @@
   <button class="top-btn" id="btn-refresh-viewer" title="Actualizar visor: cargar última versión" aria-label="Actualizar visor: cargar última versión">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5M19 12a7 7 0 0 0-12-5L4 10m16 4-3 3A7 7 0 0 1 5 12"/></svg>
   </button>
+  <button type="button" class="top-btn" id="btn-mcd-credentials">MCD · Credenciales</button>
   <button class="top-btn" id="btn-fullscreen" title="Pantalla completa">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -673,10 +674,15 @@
 <script src="./vendor/LineMaterial.js"></script>
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
+import { bindMcdCredentials } from './minecad-auth.js';
+import { fetchMineData, fetchMeshDocument, meshCategory, meshGeometry, extension } from './minecad-data.js';
+const mcdButton=document.getElementById('btn-mcd-credentials');
+if(document.documentElement.classList.contains('dashboard-embed'))document.body.append(mcdButton);
+bindMcdCredentials(mcdButton);
 import { createBLZoneEditor } from './bl-zone-editor.js?v=74';
 import { dashboardFitHeight } from './dashboard-camera.js?v=65';
 import { createDashboardBridge } from './dashboard-embed.js?v=70';
-import { createUtilityLayers } from './utility-layers.js?v=63';
+import { createUtilityLayers } from './utility-layers.js?v=81';
 import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35';
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
@@ -684,12 +690,12 @@ import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=78';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
-import { createAnnualProjects } from './annual-projects.js?v=80';
-import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=66';
+import { createAnnualProjects } from './annual-projects.js?v=81';
+import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=81';
 import { createViewerPrint } from './viewer-print.js?v=80';
 import { createSectionControls } from './section-controls.js?v=78';
 import { createSectionContours } from './section-contours.js?v=22';
-import { createSurfaceLayers } from './surface-layers.js?v=21';
+import { createSurfaceLayers } from './surface-layers.js?v=81';
 
 (function () {
   'use strict';
@@ -942,9 +948,15 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     for (const name of zoneNames) {
       const path = name.endsWith('/') ? name : name + '/';
       try {
-        const r = await fetch(path + 'models.json');
+        const r = await fetchMineData(path + 'models.json');
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        let j = await r.json();
+        if (typeof j.mcd === 'string') {
+          if(extension(j.mcd)!=='mcd')throw Error('El manifiesto protegido debe ser MCD.');
+          const protectedManifest=await fetchMineData(path+j.mcd,{cache:'no-store'});
+          if(!protectedManifest.ok)throw Error('Manifiesto MCD: HTTP '+protectedManifest.status);
+          j=await protectedManifest.json();
+        }
         for (const key of ['models', 'topografia', 'geologia', 'proyectos']) {
           if (j[key] !== undefined && !Array.isArray(j[key])) throw new Error(key + ' debe ser una lista.');
         }
@@ -953,7 +965,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           const names = category.key === 'topografia' ? [...(j.models || []), ...(j.topografia || [])] : (j[category.key] || []);
           if (!Array.isArray(names)) throw new Error('La categoría ' + category.label + ' debe ser una lista.');
           return names.filter(name => {
-            if (typeof name !== 'string' || !name.trim()) throw new Error('Nombre STL inválido en ' + category.label);
+            if (typeof name !== 'string' || !name.trim()) throw new Error('Nombre de modelo inválido en ' + category.label);
             if (seen.has(name)) return false;
             seen.add(name);
             return true;
@@ -963,6 +975,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           name,
           path,
           servicios: j.servicios,
+          archivosMcd: j.archivosMcd || {},
           planAnual: typeof j.planAnual === 'string' ? j.planAnual : null,
           planAnualEscenario: typeof j.planAnualEscenario === 'string' ? j.planAnualEscenario : null,
           proyectosDiseno: typeof j.proyectosDiseno === 'string' ? j.proyectosDiseno : null,
@@ -973,7 +986,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
           expanded: {},
           models: modelNames.map(({ name: mn, category }) => ({
             name: mn,
-            displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.stl$/i, ''),
+            displayName: (category === 'topografia' ? mn : mn.replace(/^(Proy_|Geo_)/i, '')).replace(/\.(stl|mcd|mcdb|json)$/i, ''),
             category,
             path: path + mn,
             color: CATEGORY_COLORS[category] ?? CATEGORY_COLORS.topografia,
@@ -1070,50 +1083,68 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
     renderZoneList();
     renderModelList();
 
-    if (!zone.models.length) {
+    if (zone.error) { showError(zone.error); return; }
+    if (!(zone.sources?.length || zone.models.length)) {
       zone.origin = null;
       surfaceLayers.setZone(zone, null);
       hideLoading();
       return;
     }
 
-    showLoading('Cargando zona: ' + zone.name, '0 / ' + zone.models.length + ' modelos');
-
+    // Re-read source packages on a zone change; keep each layer's visibility and opacity.
+    zone.sources ||= zone.models.slice();
+    const preferences=new Map(zone.models.map(m=>[m.path,{visible:m.visible,opacity:m.opacity,color:m.color}]));
+    zone.models=zone.sources.map(source=>({...source,...preferences.get(source.path),mesh:null,networkWire:null,status:'pending'}));
+    document.querySelector('.spinner').style.display='';
+    showLoading('Cargando zona: ' + zone.name, '0 / ' + zone.models.length + ' archivos');
+    renderModelList();
+    const sources=zone.models.slice();
     let loaded = 0;
-    const promises = zone.models.filter(model=>!dashboardBridge?.embedded||model.category==='topografia').map(async (model) => {
+    const promises = sources.map(async (model) => {
       model.status = 'loading';
       renderModelList();
       try {
-        const buffer = await fetchSTL(model.path);
-        if (load !== zoneLoad) return;
-        const geo = parseSTL(buffer);
-        const mat = createRockMaterial(THREE, {
-          color: model.color,
-          side: THREE.DoubleSide,
-          wireframe: wireframeOn,
-          transparent: true,
-          opacity: model.opacity !== undefined ? model.opacity : 1.0,
+        const ext=extension(model.path);
+        const isStl=ext==='stl';
+        if(!['stl','mcd','mcdb','json'].includes(ext))throw Error('Formato de geometría no compatible: '+ext);
+        if(isStl&&dashboardBridge?.embedded&&model.category!=='topografia')return [model];
+        const data=isStl?await fetchSTL(model.path):await fetchMeshDocument(model.path);
+        if (load !== zoneLoad) return [];
+        const children=isStl?[{model,geo:parseSTL(data),position:null}]:data.objects.flatMap((object,i)=>{
+          const layer=String(object.layer||model.displayName),category=meshCategory(layer,model.category);
+          if(dashboardBridge?.embedded&&category!=='topografia')return [];
+          // Each object has its own stable ID, including for printing and the BL editor.
+          const path=model.path+'#'+encodeURIComponent(String(object.id??i))+'-'+i;
+          const child={...model,path,name:layer,displayName:layer.replace(/^(Proy_|Geo_)/i,''),category,
+            color:CATEGORY_COLORS[category],visible:category!=='geologia',opacity:category==='proyectos'?.18:1,
+            ...preferences.get(path)};
+          const {geometry,position}=meshGeometry(THREE,object,cadToScene);
+          return [{model:child,geo:geometry,position}];
         });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.visible = model.visible;
-        sceneGroup.add(mesh);
-        model.mesh = mesh;
-        applyModelStyle(model);
-        model.status = 'ok';
-        model.triCount = geo.attributes.position.count / 3;
+        for(const {model:child,geo,position} of children){
+          const mat=createRockMaterial(THREE,{color:child.color,side:THREE.DoubleSide,wireframe:wireframeOn,flatShading:!isStl,transparent:true,opacity:child.opacity??1});
+          const mesh=new THREE.Mesh(geo,mat);
+          if(position)mesh.position.copy(position);
+          mesh.visible=child.visible;sceneGroup.add(mesh);child.mesh=mesh;applyModelStyle(child);
+          child.status='ok';child.triCount=(geo.index?geo.index.count:geo.attributes.position.count)/3;
+          if(child!==model)zone.models.push(child);
+        }
+        return children.map(c=>c.model);
       } catch (e) {
-        if (load !== zoneLoad) return;
+        if (load !== zoneLoad) return [];
         model.status = 'error';
         model.errorMsg = e.message;
+        return [model];
+      } finally {
+        if(load===zoneLoad){loaded++;loadingSub.textContent=loaded+' / '+sources.length+' archivos';}
       }
-      loaded++;
-      loadingSub.textContent = loaded + ' / ' + zone.models.length + ' modelos';
-      renderModelList();
-      updateStats();
     });
 
-    await Promise.all(promises);
-    if (load !== zoneLoad) return;
+    const groups=await Promise.all(promises);
+    // A different zone may have been selected while a bundle was awaiting credentials.
+    if (load !== zoneLoad) { for(const group of groups)for(const m of group||[])if(m.mesh){sceneGroup.remove(m.mesh);m.mesh.geometry.dispose();m.mesh.material.dispose();m.networkWire?.material.dispose();m.mesh=null;}return; }
+    zone.models=groups.flat();
+    updateStats();
 
     // Reset group rotation before computing bounding box — otherwise Box3 is skewed
     sceneGroup.rotation.set(0, 0, 0);
@@ -2001,7 +2032,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=21';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=80', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=81-mcd', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

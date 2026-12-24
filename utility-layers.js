@@ -1,3 +1,4 @@
+import { fetchMineData, mappedFile } from './minecad-data.js';
 import { placeUtilityLabel } from './utility-label-layout.js';
 const LAYERS = [
   { key: 'bombeo', label: 'Bombeo', color: 0xfff34b },
@@ -87,7 +88,7 @@ export function createUtilityLayers(THREE, sceneGroup, cadToScene, onVisibilityC
         toggle.setAttribute('aria-busy', 'true');
         status.textContent = 'Cargando ' + label.toLowerCase() + '…';
         try {
-          const response = await fetch(context.zone.path + key + '.json', { cache: 'no-store' });
+          const response = await fetchMineData(context.zone.path + mappedFile(context.zone,key+'.json'), { cache: 'no-store' });
           if (!response.ok) throw new Error(response.status === 404 ? 'Falta ' + key + '.json en la carpeta de esta mina.' : 'HTTP ' + response.status);
           const data = parseUtilityNetwork(await response.text());
           if (active !== context) return;

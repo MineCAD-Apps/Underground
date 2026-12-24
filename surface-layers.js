@@ -1,3 +1,4 @@
+import { fetchMineData, mappedFile } from './minecad-data.js';
 export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
   const states = new WeakMap();
   const group = new THREE.Group();
@@ -99,7 +100,7 @@ export function createSurfaceLayers(THREE, sceneGroup, cadToScene, onReady) {
     render();
     try {
       const filename = context.zone.superficie || 'superficie.json';
-      const response = await fetch(context.zone.path + filename, { signal: request.signal, cache: 'no-store' });
+      const response = await fetchMineData(context.zone.path + mappedFile(context.zone,filename), { signal: request.signal, cache: 'no-store' });
       if (!response.ok) throw new Error(response.status === 404 ? 'Falta ' + filename + ' en esta mina.' : 'HTTP ' + response.status);
       const buffer = await response.arrayBuffer();
       if (active !== context) return;

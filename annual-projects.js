@@ -1,3 +1,4 @@
+import { fetchMineData, mappedFile } from './minecad-data.js';
 import { lineLength, sliceLine } from './print/mining-geometry.js';
 import { readMiningWorkbook } from './print/xlsx-reader.js?v=61';
 import { normalizeDesignLines } from './print/design-lines.js?v=30';
@@ -77,9 +78,9 @@ export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMod
       try{
         try{const response=await get(file);if(token!==generation)return;if(response.ok)book=await readMiningWorkbook(new File([await response.arrayBuffer()],file),{annual:true,scenario:zone.planAnualEscenario});else if(response.status!==404)annualIssue='Excel anual HTTP '+response.status;}catch(e){annualIssue=e.message;}
         if(token!==generation)return;
-        const design=await get(source);if(token!==generation)return;
+        const design=await fetchMineData(new URL(mappedFile(zone,source),base),{cache:'no-store'});if(token!==generation)return;
         if(design.ok){designFound=true;const data=await design.json(),items=Array.isArray(data)?data:data.lineas||data.obras||data.lines;if(!Array.isArray(items))throw Error('JSON de proyectos sin lista de líneas.');for(const item of items){try{lines.push(...normalizeDesignLines([item]));}catch(e){lineIssues.push((item.nombre||item.name||'Línea sin nombre')+': '+e.message);}}}
-        else if(design.status!==404)throw Error('JSON de proyectos HTTP '+design.status);
+        else if(design.status!==404||/\.mcd$/i.test(mappedFile(zone,source)))throw Error('Diseño de proyectos HTTP '+design.status);
         if(token!==generation)return;
         const geometryReview=book?reviewProjects(book,lines):{tasks:[],extra:pairBlastHoles(lines),ready:[],missing:[],issues:[]};geometryReview.issues.push(...lineIssues,...geometryReview.extra.filter(l=>l.blError).map(l=>l.name+': '+l.blError));loaded=book?geometryReview:null;
         time=loaded?.start||0;mode='complete';const origin=center.clone().applyMatrix4(cadToScene.clone().invert());graphics.prepare(geometryReview,origin);

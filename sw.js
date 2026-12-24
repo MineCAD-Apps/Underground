@@ -1,6 +1,11 @@
-const CACHE = 'visor-mina-v80-impresion-cotas-anual';
+const CACHE = 'visor-mina-v81-mcd';
 
 const PRECACHE = [
+  './minecad-core.js',
+  './minecad-auth.js',
+  './minecad-vault.js',
+  './minecad-data.js',
+  './minecad-auth.css',
   './minecad-theme.css?v=77',
   './section-controls.js?v=78',
   './minecad-theme.css?v=76',
@@ -23,11 +28,11 @@ const PRECACHE = [
   './view-layout.js?v=24',
   './section-dual-view.js?v=75',
   './viewer-print.js?v=80',
-  './weekly-plan-layer.js?v=66',
+  './weekly-plan-layer.js?v=81',
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',
-  './annual-projects.js?v=80',
+  './annual-projects.js?v=81',
   './print/xlsx-reader.js?v=61',
   './print/saved-scenario.js?v=61',
   './print/design-lines.js?v=30',
@@ -69,14 +74,14 @@ const PRECACHE = [
   './logo-minecad.png',
   './manifest.json',
   './zones.json',
-  './utility-layers.js?v=63',
+  './utility-layers.js?v=81',
   './utility-label-layout.js',
   './dashboard-embed.js?v=70',
   './dashboard-camera.js?v=65',
   './dashboard-views.json',
   './section-controls.js?v=25',
   './section-contours.js?v=22',
-  './surface-layers.js?v=21',
+  './surface-layers.js?v=81',
   './surface-worker.js?v=13',
   './vendor/three.min.js',
   './vendor/LineSegmentsGeometry.js',
@@ -114,6 +119,18 @@ self.addEventListener('fetch', event => {
         if (cached) return cached;
         throw error;
       }
+    }));
+    return;
+  }
+
+  // MCD response bytes stay encrypted; never cache the decrypted synthetic response.
+  if (/\.mcd$/i.test(url.pathname)) {
+    event.respondWith(caches.open(CACHE).then(async cache=>{
+      try {
+        const response=await fetch(event.request,{cache:'no-cache'});
+        if(response.ok)await cache.put(event.request,response.clone());
+        return response;
+      }catch(error){const cached=await cache.match(event.request);if(cached)return cached;throw error;}
     }));
     return;
   }
