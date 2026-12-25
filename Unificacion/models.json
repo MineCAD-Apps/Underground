@@ -1,39 +1,24 @@
 {
   "models": [
-    "Tiro Sin Nombre.stl",
-    "Tiro San Francisco.stl",
-    "Obras_3d_Lupita.stl",
-    "Obras_3d_Morena.stl",
-    "Nivel 1770 Frente 150.stl",
-    "Rampa Positiva Rebaje 150.stl",
-    "Contrapozo 1780-310 y 315.stl",
-    "Frentes N-1800.stl",
-    "Nivel 1800.stl",
-    "Rampa 212 SE 1830.stl",
-    "Minado N-1795.stl",
-    "Subnivel-1895.stl",
-    "Subnivel-1870.stl",
-    "Rampa de 1830 a 1805.stl",
-    "contrapozo.stl",
-    "Contrazpozo 1780-260.stl",
-    "Contrapozo 1780-280.stl",
-    "Rebaje 1840.stl",
-    "Rebaje 1820.stl",
-    "Nivel 1780 Frente 250.stl",
-    "Rampa By-Pass.stl",
-    "Rampa General.stl"
+    "geometria.mcd"
   ],
   "seccionesGeologicas": {
-    "start": [428547.164, 2983845.304],
-    "end": [428912.924, 2983959.015],
-    "positiveDirection": [-1, 1],
+    "start": [
+      428547.164,
+      2983845.304
+    ],
+    "end": [
+      428912.924,
+      2983959.015
+    ],
+    "positiveDirection": [
+      -1,
+      1
+    ],
     "spacing": 10
   },
-  "geologia": [
-    "Geo_Proyección veta.stl"
-  ],
-  "proyectos": [
-  ],
+  "geologia": [],
+  "proyectos": [],
   "planMensual": "plan_mensual_2026-12.xlsx",
   "planDiseno": "Proy_Diseno_Semanal.json",
   "superficie": "superficie.json",

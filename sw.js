@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v81-mcd';
+const CACHE = 'visor-mina-v82-mcd-produccion';
 
 const PRECACHE = [
   './minecad-core.js',

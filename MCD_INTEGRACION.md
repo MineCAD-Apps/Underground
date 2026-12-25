@@ -1,6 +1,14 @@
-# MineCAD Underground — integración MCD v1 (prueba)
+# MineCAD Underground — integración MCD v1
 
-Esta rama añade soporte sin cambiar los catálogos ni los archivos de las minas actuales. El funcionamiento anterior continúa con STL, JSON y Excel.
+El visor admite MCD/MCDB junto con STL, JSON y Excel, conservando las herramientas actuales de secciones, mediciones, planes e impresión.
+
+## Migración en producción
+
+- Unificación carga todos sus sólidos desde `Unificacion/geometria.mcd`, el mismo paquete cifrado validado en DEV, sin modificar sus bytes. Sus layers determinan las categorías (Geo_, Proy_ y topografía). Los STL sustituidos se retiran de la versión actual del repositorio; el historial Git no se reescribe.
+- Para actualizar esos sólidos, reemplazar `Unificacion/geometria.mcd` por la exportación nueva y conservar esa entrada en `models.json`. No añadir de nuevo los STL equivalentes.
+- Santa María conserva por ahora su catálogo STL. Cuando se disponga de su paquete MCD, se sustituirán las entradas correspondientes en su catálogo.
+- Los catálogos mantienen sus referencias a planes, líneas de diseño, retículas, superficie y servicios. Estos archivos aún usan su formato anterior y no se cifran automáticamente por migrar la geometría.
+- La contraseña real se introduce únicamente en el visor. No hay contraseña de demostración ni geometría sintética en producción. El caché de publicación cambia a `visor-mina-v82-mcd-produccion`.
 
 ## Publicación de geometrías
 
