@@ -31,6 +31,6 @@ Sube el MCD a la carpeta de la mina. En su `models.json` usa:
 
 Si existe una entrada en `archivosMcd` para el archivo semanal, actualízala también. El visor admite alternativamente mantener `planDiseno` apuntando al JSON y mapearlo al MCD con `archivosMcd`.
 
-Mantén los Excel mensuales con la convención actual `plan_mensual_AAAA-MM.xlsx`. El Excel define metros y fechas; el bloque del mismo mes del MCD define las líneas y sus puntos de partida. Un mes sin líneas propias aparece como no disponible; nunca toma las de otro mes. Los JSON planos antiguos y los archivos separados por mes siguen siendo compatibles.
+El plan mensual puede publicarse como `plan_mensual_AAAA-MM.mcd`, convirtiendo el Excel con [MineCAD Encoder](./MineCAD_Encoder_Local.html); consulta [las instrucciones](./ENCODER_PLAN_MENSUAL.md). También se conservan los Excel `plan_mensual_AAAA-MM.xlsx` como formato compatible. El plan define metros y fechas; el bloque del mismo mes del MCD de diseños define las líneas y sus puntos de partida. Un mes sin líneas propias aparece como no disponible; nunca toma las de otro mes. Los JSON planos antiguos y los archivos separados por mes siguen siendo compatibles.
 
 Publica JSON **o** MCD según corresponda. Si deseas mantener los diseños cifrados, no publiques además su JSON en claro. Este cambio no elimina archivos ya publicados ni modifica las configuraciones de las minas existentes.

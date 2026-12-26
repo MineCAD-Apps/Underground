@@ -2,7 +2,14 @@ import { planFilePeriod } from './print/plan-file.js';
 
 export function catalogFiles(names, declared) {
   const files = new Set([...names, ...(Array.isArray(declared) ? declared : declared ? [declared] : [])]);
-  return [...files].filter(file => { try { planFilePeriod(file); return true; } catch { return false; } }).sort();
+  const periods = new Map();
+  for (const file of files) {
+    let period; try { period = planFilePeriod(file); } catch { continue; }
+    // A protected plan replaces its XLSX counterpart; do not load both or
+    // silently fall back to plaintext when authentication fails.
+    if (!periods.has(period) || /\.mcd$/i.test(file)) periods.set(period, file);
+  }
+  return [...periods.values()].sort();
 }
 export async function discoverPlans(zone, fetcher = fetch) {
   // The manifest remains the fallback if GitHub's public catalog is unavailable.

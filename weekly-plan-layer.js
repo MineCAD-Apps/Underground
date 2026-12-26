@@ -1,10 +1,11 @@
-import { fetchMineData, mappedFile } from './minecad-data.js';
+import { fetchMineData, mappedFile, extension } from './minecad-data.js';
 import { planFilePeriod } from './print/plan-file.js';
 import { createMiningPlan } from './print/mining-plan.js';
 import { designPeriods, selectDesignLines, validateDesignDocument } from './print/design-lines.js';
 import { readMiningWorkbook } from './print/xlsx-reader.js';
+import { readMonthlyPlanDocument } from './print/monthly-plan-package.js';
 import { workbookMonths, monthlyRecord } from './print/production-data.js';
-import { discoverPlans } from './production-catalog.js?v=39';
+import { discoverPlans } from './production-catalog.js?v=86';
 
 export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene, onChange }) {
   const origin = new THREE.Vector3(), tree = document.createElement('details');
@@ -68,8 +69,8 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       const shared=catalog.files.length?await design(sharedFile,true):null;
       if(token!==generation)return;
       const results=await Promise.allSettled(catalog.files.map(async filename=>{
-        const response=await fetch(url(filename),{cache:'no-store'});if(!response.ok)throw Error(filename+': HTTP '+response.status);
-        const book=await readMiningWorkbook(new File([await response.arrayBuffer()],filename));if(token!==generation)return [];
+        const target=mappedFile(zone,filename),response=await fetchMineData(url(target),{cache:'no-store'});if(!response.ok)throw Error(filename+': HTTP '+response.status);
+        const book=extension(target)==='mcd'?readMonthlyPlanDocument(await response.json(),filename):await readMiningWorkbook(new File([await response.arrayBuffer()],filename));if(token!==generation)return [];
         const records=[];
         for(const month of workbookMonths(book,filename)) {
           const dated='Proy_Diseno_Semanal_'+month.period+'.json';
@@ -86,7 +87,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       }));
       if(token!==generation||zone!==currentZone)return;
       const byMonth=new Map(), errors=[];
-      for(const result of results) {if(result.status==='rejected'){errors.push(result.reason.message);continue;}for(const record of result.value){const previous=byMonth.get(record.period);if(!previous||record.filename.toLowerCase().endsWith(record.period+'.xlsx'))byMonth.set(record.period,record);}}
+      for(const result of results) {if(result.status==='rejected'){errors.push(result.reason.message);continue;}for(const record of result.value){const previous=byMonth.get(record.period);if(!previous||planFilePeriod(record.filename)===record.period)byMonth.set(record.period,record);}}
       plans=[...byMonth.values()].sort((a,b)=>a.period.localeCompare(b.period));
       const today=new Date(),now=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');const initial=plans.some(p=>p.period===now && p.available)?now:plans.filter(p=>p.available).at(-1)?.period;
       for(const record of plans) { Object.assign(record,preferences.get(zone.path+record.period)||{enabled:record.period===initial,labels:false}); if(!record.available)record.enabled=false; }

@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v85-diseno-mensual';
+const CACHE = 'visor-mina-v86-plan-mensual-mcd';
 
 const PRECACHE = [
   './minecad-core.js',
@@ -29,10 +29,11 @@ const PRECACHE = [
   './view-layout.js?v=24',
   './section-dual-view.js?v=75',
   './viewer-print.js?v=80',
-  './weekly-plan-layer.js?v=85',
+  './weekly-plan-layer.js?v=86',
+  './print/monthly-plan-package.js',
   './print/design-lines.js',
   './print/plan-file.js',
-  './production-catalog.js?v=39',
+  './production-catalog.js?v=86',
   './annual-projects.js?v=81',
   './print/xlsx-reader.js?v=61',
   './print/saved-scenario.js?v=61',

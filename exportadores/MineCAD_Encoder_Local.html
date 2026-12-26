@@ -1,0 +1,780 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MineCAD Encoder</title>
+<style>
+:root{font:14px system-ui,sans-serif;color:#e6edf6;background:#0d1520;--line:#2d4052;--muted:#9baec0;--accent:#6ee0bd}*{box-sizing:border-box}body{margin:0}header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 5vw;border-bottom:1px solid var(--line)}h1{font-size:20px;margin:0}header span{color:var(--accent);font-weight:750}header small{color:var(--muted)}main{max-width:1000px;margin:auto;padding:24px 20px;display:grid;grid-template-columns:330px 1fr;gap:18px}section{background:#142131;border:1px solid var(--line);border-radius:10px;padding:20px;min-width:0}h2{font-size:15px;margin:0 0 16px}label{display:block;color:#b7c8d8;font-size:13px;margin:11px 0 5px}input,select,button{font:inherit}input[type=password],input[type=month],select{background:#0e1927;border:1px solid #344b5e;color:#e6edf6;padding:10px;border-radius:6px;width:100%}button,.pick,a.download{display:inline-flex;justify-content:center;align-items:center;background:#1e394b;border:1px solid #3c596b;color:#e5f1fa;padding:9px 12px;border-radius:6px;cursor:pointer;text-decoration:none;font:inherit}button:hover,.pick:hover,a.download:hover{border-color:var(--accent)}button.primary{background:#226d5c;border-color:#419b82;width:100%;margin-top:14px}button:disabled{opacity:.35;cursor:default}.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.pick{margin:0}input[type=file]{display:none}input[type=checkbox]{accent-color:#67d4bb}p,small{color:var(--muted);line-height:1.5}.muted{color:var(--muted)}.warn{color:#ffca83}.error{color:#ff9c95}.ok{color:#8be4c5}#files,#results{display:grid;gap:8px;margin-top:14px}.item{padding:10px;background:#101d2a;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.item strong{display:block}.line{display:flex;align-items:center;justify-content:space-between;gap:8px}.line a{white-space:nowrap}progress{width:100%;accent-color:#67d4bb;margin:12px 0 0}#state{white-space:pre-wrap}#confirmbox[hidden],#pwbox[hidden]{display:none}@media(max-width:720px){main{grid-template-columns:1fr}header small{display:none}}
+</style></head><body><header><h1><span>MineCAD</span> / Encoder</h1><small>Empaquetado local · MCD1 · Plan mensual</small></header>
+<main><section><h2>Configuración</h2>
+<label for="mode">Operación</label><select id="mode"><option value="pack">Proteger — .mcd</option><option value="mesh">Convertir geometría — .mcdb sin cifrar</option><option value="unpack">Descifrar — .json / .mcdb</option></select>
+<div id="repbox"><label for="rep">Tipo de contenido</label><select id="rep"><option value="auto">Automático (recomendado)</option><option value="mesh">Malla indexada</option><option value="json">JSON original</option></select><label><input type="checkbox" id="gzip" checked> Comprimir GZIP si reduce tamaño</label></div>
+<div id="monthlybox" hidden><label for="plan-period">Periodo del plan mensual</label><input id="plan-period" type="month" min="1900-01" max="2199-12"><p>Solo es necesario si el Excel no se llama plan_mensual_AAAA-MM.xlsx. Usa la misma contraseña de MineCAD.</p></div>
+<div id="pwbox"><label for="password">Frase de contraseña</label><input id="password" type="password" autocomplete="new-password" placeholder="12 caracteres como mínimo"><div id="confirmbox"><label for="confirm">Confirmar contraseña</label><input id="confirm" type="password" autocomplete="new-password"></div><p>Usa una frase larga, única y aleatoria. No se guarda la contraseña. Sin ella no se puede recuperar un MCD.</p></div>
+<p id="warning" hidden class="warn">La salida de esta operación no está cifrada. No la publiques como información protegida.</p>
+<button class="primary" id="run" disabled>Procesar archivos</button><button id="cancel" disabled style="margin-top:8px;width:100%">Cancelar después del archivo actual</button>
+<progress id="progress" max="1" value="0"></progress><p id="state">Selecciona archivos para iniciar.</p></section>
+<section><h2>Archivos</h2><div class="row"><label class="pick">Añadir archivos<input type="file" id="pick" multiple accept=".json,.mcdb,.mcd,.xlsx"></label><button id="clear">Quitar todos</button></div><div id="files"><p>Sin archivos seleccionados.</p></div>
+<h2 style="margin-top:24px">Resultados</h2><div id="results"><p>Los archivos convertidos aparecerán aquí.</p></div><p>El procesamiento es local y no requiere conexión a internet. La contraseña no se almacena. El formato MCDB sin cifrar es únicamente de prueba.</p>
+</section></main>
+<script>
+
+/* MineCAD binary geometry, experimental MCDB v1 (NOT encrypted).
+   16-byte little-endian header: ASCII MCDB, uint32 version, uint32 JSON
+   metadata byte length, uint32 complete file length. Metadata is UTF-8.
+   Payload begins at next 8-byte boundary. For each object, align to 8:
+   3 Float64 origin, 3*vertexCount Float32 coordinates, then
+   3*triangleCount unsigned indices (1/2/4 bytes). Zero padding as needed.
+   Metadata preserves source fields excluding arrays and origin.
+   Coordinates/indices become aligned typed-array views without copying.
+*/
+globalThis.MineCADBinary=(()=>{
+ const littleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+ const MAGIC=0x4244434d,VERSION=1,HEADER=16,MAX=0xffffffff;
+ const align=n=>Math.ceil(n/8)*8;
+ const indexBytes=n=>n<=256?1:n<=65536?2:4;
+ const indexType=n=>n===1?Uint8Array:n===2?Uint16Array:Uint32Array;
+ function assert(ok,msg){if(!ok)throw Error(msg)}
+ function assertDoc(doc){assert(doc&&doc.format==='MineCAD.Mesh'&&doc.version===1&&Array.isArray(doc.objects)&&doc.objects.length>0,'Formato MineCAD.Mesh v1 no reconocido o vacío.')}
+ function validMesh(o){
+  const v=o.vertices,i=o.indices,origin=o.origin;
+  assert(origin&&origin.length===3&&Array.from(origin).every(Number.isFinite),'Origen inválido: '+o.id);
+  assert(v&&v.length>0&&v.length%3===0&&i&&i.length>0&&i.length%3===0,'Arreglos inválidos: '+o.id);
+  const n=v.length/3,t=i.length/3;
+  assert(Number.isSafeInteger(n)&&Number.isSafeInteger(t),'Conteos inválidos: '+o.id);
+  for(let j=0;j<v.length;j++)if(!Number.isFinite(v[j])||Math.abs(v[j])>3.4028234663852886e38)throw Error('Coordenada fuera de Float32: '+o.id);
+  for(let j=0;j<i.length;j++)if(!Number.isInteger(i[j])||i[j]<0||i[j]>=n)throw Error('Índice inválido: '+o.id);
+  if(o.vertexCount!==undefined)assert(o.vertexCount===n,'vertexCount inconsistente: '+o.id);
+  if(o.triangleCount!==undefined)assert(o.triangleCount===t,'triangleCount inconsistente: '+o.id);
+  return {n,t,b:indexBytes(n)};
+ }
+ function layout(objects,start){
+  let pos=start;
+  const blocks=objects.map(o=>{
+   const n=o.vertexCount,t=o.triangleCount,b=o.indexBytes;
+   assert(Number.isSafeInteger(n)&&n>0&&Number.isSafeInteger(t)&&t>0,'Conteo binario inválido: '+o.id);
+   assert([1,2,4].includes(b)&&b===indexBytes(n),'Tipo de índice inválido: '+o.id);
+   const origin=align(pos),vertices=origin+24,indices=vertices+n*12,end=indices+t*3*b;
+   assert(Number.isSafeInteger(end)&&end<=MAX,'Archivo fuera del límite MCDB v1 (4 GiB).');
+   pos=end;return {origin,vertices,indices,end,n,t,b};
+  });
+  return {blocks,end:pos};
+ }
+ function encode(doc){
+  assert(littleEndian,'Este visor requiere una plataforma little-endian.');assertDoc(doc);
+  const {objects,...root}=doc;
+  const metadata={...root,objects:objects.map(o=>{
+   const {n,t,b}=validMesh(o);
+   const {origin,vertices,indices,...fields}=o;
+   return {...fields,vertexCount:n,triangleCount:t,indexBytes:b};
+  })};
+  const meta=new TextEncoder().encode(JSON.stringify(metadata));
+  const {blocks,end}=layout(metadata.objects,align(HEADER+meta.length));
+  const buffer=new ArrayBuffer(end),dv=new DataView(buffer);
+  dv.setUint32(0,MAGIC,true);dv.setUint32(4,VERSION,true);dv.setUint32(8,meta.length,true);dv.setUint32(12,end,true);
+  new Uint8Array(buffer,HEADER,meta.length).set(meta);
+  for(let k=0;k<objects.length;k++){
+   const o=objects[k],p=blocks[k];
+   new Float64Array(buffer,p.origin,3).set(o.origin);
+   new Float32Array(buffer,p.vertices,p.n*3).set(o.vertices);
+   new (indexType(p.b))(buffer,p.indices,p.t*3).set(o.indices);
+  }
+  return buffer;
+ }
+ function decode(buffer){
+  assert(littleEndian,'Este visor requiere una plataforma little-endian.');
+  assert(buffer instanceof ArrayBuffer&&buffer.byteLength>=HEADER,'Archivo MCDB incompleto.');
+  const dv=new DataView(buffer);
+  assert(dv.getUint32(0,true)===MAGIC,'Firma incorrecta: se esperaba MCDB.');
+  assert(dv.getUint32(4,true)===VERSION,'Versión MCDB no compatible.');
+  const len=dv.getUint32(8,true);
+  assert(len>0&&HEADER+len<=buffer.byteLength&&dv.getUint32(12,true)===buffer.byteLength,'Longitud MCDB inválida.');
+  const metadata=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(buffer,HEADER,len)));
+  assertDoc(metadata);
+  const {blocks,end}=layout(metadata.objects,align(HEADER+len));
+  assert(end===buffer.byteLength,'La geometría declarada no coincide con el tamaño del archivo.');
+  const objects=metadata.objects.map((o,k)=>{
+   const p=blocks[k];
+   return {...o,origin:Array.from(new Float64Array(buffer,p.origin,3)),
+    vertices:new Float32Array(buffer,p.vertices,p.n*3),
+    indices:new (indexType(p.b))(buffer,p.indices,p.t*3)};
+  });
+  return {...metadata,objects};
+ }
+ return {encode,decode,validMesh,assertDoc,indexBytes,indexType};
+})();
+
+/* MCD1 envelope v1. Core, browser and modern Node.js.
+   Header = 64 bytes, authenticated as AES-GCM AAD; little-endian.
+   [0..3] MCD1 [4] version=1 [5] kind (1 MCDB, 2 JSON)
+   [6] flags (bit0 gzip, bit1 encrypted) [7] reserved
+   u32 iterations @8, uncompressed bytes @12, stored bytes @16
+   @20..23 reserved; @24..39 random salt; @40..51 random nonce
+   @52..63 reserved. Ciphertext @64, 16-byte GCM tag at end.
+   MCD1 files are always encrypted; raw MCDB remains experimental.
+*/
+globalThis.MineCADCore=(()=>{
+ const mesh=globalThis.MineCADBinary, MAX=512*1024*1024, HEADER=64, ITER=600000,TAG=16;
+ const KIND={mesh:1,json:2};
+ const enc=new TextEncoder(), dec=new TextDecoder('utf-8',{fatal:true});
+ function check(ok,text){if(!ok)throw Error(text)}
+ function bytes(input){return input instanceof Uint8Array?input:new Uint8Array(input)}
+ function jsonFrom(raw){return JSON.parse(dec.decode(raw))}
+ function checkSize(n){check(Number.isSafeInteger(n)&&n>0&&n<=MAX,'Archivo vacío o superior a 512 MiB (límite experimental).')}
+ function checkPassword(password){check(typeof password==='string'&&password.length>=12,'Usa una contraseña de al menos 12 caracteres; se recomienda una frase larga y aleatoria.')}
+ function prepare(input,representation='auto'){
+  const raw=bytes(input);checkSize(raw.length);
+  if(raw.length>=4&&raw[0]===77&&raw[1]===67&&raw[2]===68&&raw[3]===66){
+   check(representation!=='json','Un MCDB no es JSON.');const d=mesh.decode(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));for(const o of d.objects)mesh.validMesh(o);
+   return {kind:KIND.mesh,data:raw};
+  }
+  const doc=jsonFrom(raw);
+  if(representation==='mesh'||(representation==='auto'&&doc?.format==='MineCAD.Mesh')){
+   const data=new Uint8Array(mesh.encode(doc));checkSize(data.length);return {kind:KIND.mesh,data};
+  }
+  return {kind:KIND.json,data:raw};
+ }
+ async function transformStream(raw,gzip,limit){
+  check(typeof CompressionStream!=='undefined'&&typeof DecompressionStream!=='undefined','El navegador no tiene compresión GZIP. Usa Edge o Chrome actualizado.');
+  const stream=new Blob([raw]).stream().pipeThrough(gzip?new CompressionStream('gzip'):new DecompressionStream('gzip'));
+  const reader=stream.getReader(),chunks=[];let total=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw Error('Tamaño GZIP fuera del límite declarado.')}chunks.push(value)}}
+  finally{reader.releaseLock()}
+  const out=new Uint8Array(total);let off=0;for(const chunk of chunks){out.set(chunk,off);off+=chunk.length}return out;
+ }
+ async function key(password,salt,iterations){
+  check(globalThis.crypto?.subtle,'Web Crypto no está disponible; abre el HTML en Edge o Chrome, o usa HTTPS.');
+  let material=password;
+  if(typeof password==='string'){checkPassword(password);const raw=enc.encode(password);try{material=await crypto.subtle.importKey('raw',raw,'PBKDF2',false,['deriveKey']);}finally{raw.fill(0)}}
+  check(material?.algorithm?.name==='PBKDF2'&&material.type==='secret'&&material.extractable===false&&material.usages.includes('deriveKey'),'Credencial MCD inválida.');
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ async function pack(input,{password,gzip=true,representation='auto'}={}){
+  if(typeof password==='string')checkPassword(password);
+  check(['auto','mesh','json'].includes(representation),'Representación desconocida.');
+  const {kind,data}=prepare(input,representation),rawLength=data.length;
+  let stored=data,compressed=false;
+  if(gzip){const candidate=await transformStream(data,true,MAX+1024*1024);if(candidate.length<data.length){stored=candidate;compressed=true}}
+  const h=new Uint8Array(HEADER),dv=new DataView(h.buffer);
+  h.set([77,67,68,49,1,kind,2|(compressed?1:0)]);
+  dv.setUint32(8,ITER,true);dv.setUint32(12,rawLength,true);dv.setUint32(16,stored.length,true);
+  crypto.getRandomValues(h.subarray(24,40));crypto.getRandomValues(h.subarray(40,52));
+  const k=await key(password,h.subarray(24,40),ITER);
+  const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:h.subarray(40,52),additionalData:h,tagLength:128},k,stored));
+  const out=new Uint8Array(HEADER+encrypted.length);out.set(h);out.set(encrypted,HEADER);
+  return {data:out,kind,compressed,rawBytes:rawLength,storedBytes:stored.length};
+ }
+ function inspect(input){
+  const a=bytes(input);
+  check(a.length>=HEADER+TAG&&a[0]===77&&a[1]===67&&a[2]===68&&a[3]===49&&a[4]===1,'Firma o versión MCD1 no válida.');
+  const d=new DataView(a.buffer,a.byteOffset,a.byteLength),kind=a[5],flags=a[6],iterations=d.getUint32(8,true),rawLength=d.getUint32(12,true),storedLength=d.getUint32(16,true);
+  check([1,2].includes(kind)&&[2,3].includes(flags)&&iterations===ITER,'Parámetros MCD1 no admitidos.');
+  check(a[7]===0&&a.subarray(20,24).every(x=>x===0)&&a.subarray(52,64).every(x=>x===0),'Campos reservados MCD1 no válidos.');
+  checkSize(rawLength);checkSize(storedLength);check(a.length===HEADER+storedLength+TAG,'Longitud MCD1 no válida.');
+  check((flags&1)!==0||rawLength===storedLength,'Longitud no comprimida inválida.');
+  return {a,kind,flags,iterations,rawLength,storedLength};
+ }
+ async function unpack(input,password,{validate=true}={}){
+  const h=inspect(input),header=h.a.subarray(0,HEADER),k=await key(password,header.subarray(24,40),h.iterations);
+  let clear;
+  try{clear=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:header.subarray(40,52),additionalData:header,tagLength:128},k,h.a.subarray(HEADER)))}
+  catch{const e=Error('No se pudo autenticar el archivo: contraseña incorrecta, daño o modificación.');e.code='MCD_AUTH';throw e}
+  const data=h.flags&1?await transformStream(clear,false,h.rawLength):clear;
+  check(data.length===h.rawLength,'Longitud del contenido descifrado incorrecta.');
+  if(validate){if(h.kind===KIND.json)jsonFrom(data);else{const meshdoc=mesh.decode(data.buffer);for(const o of meshdoc.objects)mesh.validMesh(o)}}
+  return {kind:h.kind,data,compressed:!!(h.flags&1)};
+ }
+ async function readJson(url,password,{signal}={}){
+  const response=await fetch(url,{credentials:'same-origin',signal});
+  if(!response.ok)throw Error('Error HTTP '+response.status);
+  const result=await unpack(await response.arrayBuffer(),password);
+  check(result.kind===KIND.json,'El archivo no contiene JSON operativo.');return jsonFrom(result.data);
+ }
+ return {pack,unpack,prepare,inspect,readJson,KIND,mesh};
+})();
+
+
+
+
+</script>
+<script>
+(()=>{const modules={};
+modules["print/saved-scenario.js"]=(()=>{
+// Calendar used by the MineCAD planning kernel: six working days per week,
+// with tick 0 on Monday 2026-10-05. Read saved execution; never reschedule here.
+const ANCHOR=Date.UTC(2026,9,5)/86400000,EPS=1e-8;
+function scenarioDate(tick){
+  const whole=Math.floor(tick+EPS),week=Math.floor(whole/6),day=whole-week*6;
+  return new Date((ANCHOR+week*7+day)*86400000).toISOString().slice(0,10);
+}
+const stable=value=>JSON.stringify(value&&typeof value==='object'?Array.isArray(value)?value.map(v=>JSON.parse(stable(v))):Object.fromEntries(Object.keys(value).sort().map(k=>[k,JSON.parse(stable(value[k]))])):value);
+function savedScenarioWorkbook(scenario,works,filename){
+  if(!Array.isArray(scenario.leveledSegments)||!scenario.leveledSegments.length)throw Error('El escenario no contiene una programación de ejecución guardada. Genérala y guarda el Excel desde el planeador.');
+  if(scenario.levelingSource){
+    let source;try{source=JSON.parse(scenario.levelingSource);}catch{throw Error('La referencia de la programación guardada no es válida.');}
+    for(const key of ['rates','pauses','works','capacities','dependencies'])if(stable(source[key])!==stable(scenario[key==='dependencies'?'projectDependencies':key]))throw Error('La programación guardada del escenario está desactualizada. Actualízala en el planeador antes de publicarla.');
+  }
+  const byId=new Map(),ranges=new Map(),daily=new Map(),quantities=new Map();
+  for(const work of works){if(!work.id||byId.has(work.id))throw Error('ID vacío o repetido en el catálogo del proyecto.');byId.set(work.id,work);}
+  for(const segment of scenario.leveledSegments){
+    const work=byId.get(segment.workId),{start,end,quantity}=segment;
+    if(!work)throw Error('La programación refiere una obra que no está en el proyecto: '+segment.workId);
+    if(![start,end,quantity].every(Number.isFinite)||quantity<0||end<=start||end-start>100000)throw Error('Segmento de ejecución inválido para '+work.id);
+    if(segment.unit!==work.unit)throw Error('La unidad del segmento difiere de la obra '+work.id);
+    if(!quantity)continue;
+    const range=ranges.get(work.id)||{start:Infinity,end:-Infinity};range.start=Math.min(range.start,start);range.end=Math.max(range.end,end);ranges.set(work.id,range);
+    for(let day=Math.floor(start+EPS);day<end-EPS;day++){
+      const overlap=Math.max(0,Math.min(end,day+1)-Math.max(start,day));if(!overlap)continue;
+      const date=scenarioDate(day),key=JSON.stringify([work.id,date]),store=work.unit==='m'?daily:quantities,previous=store.get(key),field=work.unit==='m'?'metres':'quantity';
+      if(previous)previous[field]+=quantity*overlap/(end-start);
+      else store.set(key,{id:work.id,name:work.name,date,...(work.unit==='m'?{}:{unit:work.unit}),[field]:quantity*overlap/(end-start)});
+    }
+  }
+  const activities=works.filter(w=>Object.hasOwn(scenario.works||{},w.id)).map(work=>{
+    const range=ranges.get(work.id);
+    const source=typeof scenario.sourceScheduleSignature==='string'&&scenario.sourceScheduleSignature===scenario.levelingSource?scenario.sourceSchedule?.find(row=>row.workId===work.id):null;
+    const predecessors=(scenario.projectDependencies||[]).filter(d=>d.successor===work.id).map(d=>['proportional','next-week'].includes(d.mode)?{id:d.predecessor,type:'FS',mode:d.mode}:{id:null,type:'unknown',text:d.predecessor+' ('+d.mode+')'});
+    return {...work,method:work.method||scenario.miningMethods?.[work.id]||'',quantity:Number(scenario.works[work.id]?.quantity)||undefined,start:source?.start||(range?scenarioDate(range.start):null),end:source?.end||(range?scenarioDate(range.end-EPS*10):null),predecessors,rule:predecessors.map(p=>p.id+' ('+(p.mode==='next-week'?'semana siguiente':'al terminar')+')').join('; ')};
+  });
+  return {filename,format:'saved-scenario',activities,days:[...daily.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),quantities:[...quantities.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),omittedTonnes:activities.filter(a=>a.unit!=='m').length,scenario:{id:scenario.id,name:scenario.name,mineId:scenario.mineId}};
+}
+
+return {scenarioDate,savedScenarioWorkbook};})();
+modules["print/xlsx-reader.js"]=(()=>{
+const { savedScenarioWorkbook }=modules["print/saved-scenario.js"];
+const decoder = new TextDecoder();
+const local = (root, name) => [...root.getElementsByTagNameNS('*', name)];
+const column = cell => (cell.getAttribute('r') || '').replace(/\d+$/, '');
+const iso = date => date.toISOString().slice(0, 10);
+
+async function readZip(buffer) {
+  const data = new Uint8Array(buffer), view = new DataView(buffer), files = new Map();
+  let end = data.length - 22; const minimum = Math.max(0, data.length - 65557);
+  while (end >= minimum && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < minimum || data.length < 22) throw Error('El archivo no es un libro XLSX válido.');
+  const entries = view.getUint16(end + 10, true); let position = view.getUint32(end + 16, true), total = 0;
+  if (entries > 5000) throw Error('El libro contiene demasiados archivos.');
+  for (let i = 0; i < entries; i++) {
+    if (position + 46 > data.length || view.getUint32(position, true) !== 0x02014b50) throw Error('Directorio XLSX inválido.');
+    const method = view.getUint16(position + 10, true), size = view.getUint32(position + 24, true), compressed = view.getUint32(position + 20, true);
+    const nameLength = view.getUint16(position + 28, true), extra = view.getUint16(position + 30, true), comment = view.getUint16(position + 32, true), offset = view.getUint32(position + 42, true);
+    const name = decoder.decode(data.subarray(position + 46, position + 46 + nameLength)); position += 46 + nameLength + extra + comment;
+    total += size; if (size > 40_000_000 || total > 100_000_000) throw Error('El Excel excede el tamaño admitido.');
+    files.set(name, async () => {
+      if (offset + 30 > data.length || view.getUint32(offset, true) !== 0x04034b50) throw Error('Entrada XLSX inválida.');
+      const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
+      if (start + compressed > data.length) throw Error('Archivo XLSX incompleto.');
+      let result = data.subarray(start, start + compressed);
+      if (method === 8) {
+        let stream; try { stream = new Blob([result]).stream().pipeThrough(new DecompressionStream('deflate-raw')); } catch { throw Error('Actualiza el navegador para leer XLSX, o usa Chrome/Edge actual.'); }
+        const reader = stream.getReader(), chunks = []; let length = 0;
+        for (;;) { const { done, value } = await reader.read(); if (done) break; length += value.length; if (length > 40_000_000) { await reader.cancel(); throw Error('Hoja descomprimida demasiado grande.'); } chunks.push(value); }
+        result = new Uint8Array(length); let cursor = 0; for (const chunk of chunks) { result.set(chunk, cursor); cursor += chunk.length; }
+      } else if (method !== 0) throw Error('Compresión XLSX no admitida.');
+      if (result.length !== size) throw Error('Tamaño XLSX inconsistente.'); return decoder.decode(result);
+    });
+  }
+  return files;
+}
+async function readMiningWorkbook(file, options = {}) {
+  const files = await readZip(await file.arrayBuffer());
+  async function xml(path) {
+    if (!files.has(path)) throw Error('Falta ' + path + ' en el Excel.');
+    const text = await files.get(path)(); if (/<!DOCTYPE/i.test(text)) throw Error('XML de Excel no permitido.');
+    const doc = new DOMParser().parseFromString(text, 'application/xml'); if (local(doc, 'parsererror').length) throw Error('XML de Excel inválido.'); return doc;
+  }
+  const book = await xml('xl/workbook.xml'), relationships = local(await xml('xl/_rels/workbook.xml.rels'), 'Relationship');
+  const strings = files.has('xl/sharedStrings.xml') ? local(await xml('xl/sharedStrings.xml'), 'si').map(si => local(si, 't').map(t => t.textContent).join('')) : [];
+  const value = cell => {
+    if (!cell) return ''; const type = cell.getAttribute('t'), v = local(cell, 'v')[0]?.textContent;
+    if (type === 'e') throw Error('Error Excel en ' + cell.getAttribute('r') + ': ' + v);
+    if (type === 's') return strings[Number(v)] || '';
+    if (type === 'inlineStr') return local(cell, 't').map(t => t.textContent).join('');
+    if (local(cell, 'f').length && v == null) throw Error('Recalcula y guarda el Excel: falta el resultado de una fórmula.');
+    return v || '';
+  };
+  const readRows = async sheet => {
+    const id = sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = relationships.find(r => r.getAttribute('Id') === id)?.getAttribute('Target'); if (!target) throw Error('Hoja sin relación XLSX.');
+    const path = new URL(target, 'https://xlsx.local/xl/workbook.xml').pathname.slice(1);
+    return local(await xml(path), 'row').map(row => ({ number: Number(row.getAttribute('r')), cells: new Map(local(row, 'c').map(c => [column(c), c])) }));
+  };
+  const number = (text, cell) => { const n = Number(text); if (!text.trim() || !Number.isFinite(n) || n < 0) throw Error('Metros inválidos en ' + cell); return n; };
+  const sheets = local(book, 'sheet'), daily = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'detalle diario');
+  let activities = null;
+  const date1904 = ['1', 'true'].includes(local(book, 'workbookPr')[0]?.getAttribute('date1904'));
+  const excelDate = raw => {
+    if (!raw) return null;
+    const date = /^\d+(\.\d+)?$/.test(raw) ? new Date(Date.UTC(1899,11,30)+(Number(raw)+(date1904?1462:0))*86400000) : new Date(raw);
+    if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida: '+raw);
+    return iso(date);
+  };
+  if (options.annual && !sheets.some(s=>s.getAttribute('name').trim().toLowerCase()==='programa')) {
+    const saved=sheets.find(s=>s.getAttribute('name').trim().toLowerCase()==='planes guardados');
+    if(!saved)throw Error('El plan anual requiere Programa y Detalle diario, o la base con Planes guardados.');
+    if(!options.scenario)throw Error('Define planAnualEscenario en models.json para seleccionar el escenario del Excel.');
+    const rows=await readRows(saved),header=rows.find(r=>['ID','Mina','Nombre','Datos internos 1'].every(label=>[...r.cells.values()].some(c=>value(c).trim()===label)));
+    if(!header)throw Error('No se encontró el encabezado de Planes guardados.');
+    const cols=new Map([...header.cells].map(([col,c])=>[value(c).trim(),col]));
+    const matches=rows.filter(r=>r.number>header.number&&(value(r.cells.get(cols.get('ID'))).trim()===options.scenario||value(r.cells.get(cols.get('Nombre'))).trim()===options.scenario));
+    if(matches.length!==1)throw Error('No se encontró un único escenario: '+options.scenario);
+    const chunks=[...cols].filter(([label])=>/^Datos internos \d+$/.test(label)).sort(([a],[b])=>Number(a.match(/\d+$/)[0])-Number(b.match(/\d+$/)[0]));
+    let scenario;try{scenario=JSON.parse(chunks.map(([,col])=>value(matches[0].cells.get(col))).join(''));}catch{throw Error('Los datos guardados del escenario están incompletos o no son JSON válido.');}
+    const normalized=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/^proyecto\s+/,'').replace(/\s+/g,'-');
+    const project=sheets.find(s=>normalized(s.getAttribute('name'))===scenario.mineId);
+    if(!project)throw Error('Falta el catálogo de obras de la mina del escenario.');
+    const catalog=await readRows(project),workHeader=catalog.find(r=>['ID','Obra','Tipo','Unidad'].every(label=>[...r.cells.values()].some(c=>value(c).trim()===label)));
+    if(!workHeader)throw Error('El proyecto necesita ID, Obra, Tipo y Unidad.');
+    const workCols=new Map([...workHeader.cells].map(([col,c])=>[value(c).trim(),col]));
+    const works=catalog.filter(r=>r.number>workHeader.number&&value(r.cells.get(workCols.get('ID'))).trim()).map(r=>{const get=label=>value(r.cells.get(workCols.get(label))).trim(),method=(get('Método de minado')||get('Comentarios de origen')).toUpperCase();return {id:get('ID'),name:get('Obra'),type:get('Tipo'),method:['CR','BL'].includes(method)?method:'',unit:get('Unidad').toLowerCase()};});
+    return savedScenarioWorkbook(scenario,works,file.name);
+  }
+  if (options.annual) {
+    const program = sheets.find(s => s.getAttribute('name').trim().toLowerCase() === 'programa');
+    if (!program || !daily) throw Error('El plan anual requiere las hojas Programa y Detalle diario.');
+    const rows = await readRows(program), header = rows.find(r => ['ID','Obra','Unidad','Inicio','Fin','Predecesoras y regla'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
+    if (!header) throw Error('Faltan las columnas ID, Obra, Unidad, Inicio, Fin y Predecesoras y regla en Programa.');
+    const cols = Object.fromEntries([...header.cells].map(([key,c]) => [value(c).trim(),key])); activities = [];
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = label => value(row.cells.get(cols[label])).trim(), id = get('ID'), name = get('Obra');
+      if (!id || !name || (!get('Unidad') && !get('Inicio') && !get('Fin')) || /^TOTAL(?:\s|$)/i.test(id)) continue;
+      activities.push({id,name,unit:get('Unidad').toLowerCase(),type:get('Tipo'),quantity:get('Cantidad')?number(get('Cantidad'),row.number):undefined,start:excelDate(get('Inicio')),end:excelDate(get('Fin')),rule:get('Predecesoras y regla')});
+    }
+  }
+  if (daily) {
+    const rows = await readRows(daily), header = rows.find(r => ['Fecha', 'Obra', 'Unidad', 'Cantidad'].every(label => [...r.cells.values()].some(c => value(c).trim() === label)));
+    if (!header) throw Error('Faltan columnas de Detalle diario.');
+    const cols = Object.fromEntries([...header.cells].map(([key, cell]) => [value(cell).trim(), key])); const days = [], quantities = []; let omittedTonnes = 0;
+    const date1904 = ['1', 'true'].includes(local(book, 'workbookPr')[0]?.getAttribute('date1904'));
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = key => value(row.cells.get(cols[key])).trim(), name = get('Obra'), raw = get('Fecha'); if (!name || !raw) continue;
+      const unit=get('Unidad').toLowerCase();
+      if (unit !== 'm') { omittedTonnes++; if(!options.annual)continue; }
+      const metres = number(get('Cantidad'), row.number); if (!metres) continue;
+      const date = /^\d+(\.\d+)?$/.test(raw) ? new Date(Date.UTC(1899, 11, 30) + (Number(raw) + (date1904 ? 1462 : 0)) * 86400000) : new Date(raw);
+      if (!Number.isFinite(date.getTime())) throw Error('Fecha inválida en fila ' + row.number);
+      const monday = new Date(date); monday.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+      const record={date:iso(date),week:iso(monday),id:get('ID'),name};
+      if(unit==='m')days.push({...record,metres});else quantities.push({...record,unit,quantity:metres});
+    }
+    return { filename: file.name, days, quantities, omittedTonnes, format: 'daily', ...(activities ? {activities} : {}) };
+  }
+  const candidates = [], months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  for (const sheet of sheets) {
+    const rows = await readRows(sheet), header = rows.find(r => [...r.cells.values()].some(c => value(c).trim().toLowerCase() === 'obra')); if (!header) continue;
+    const nameColumn = [...header.cells].find(([, c]) => value(c).trim().toLowerCase() === 'obra')[0];
+    const monthRow = rows.find(r => r.number === header.number - 2), dateRow = rows.find(r => r.number === header.number - 1); if (!monthRow || !dateRow) continue;
+    const columns = [], weeks = []; let previousMonth = 0, previousDay = 0, yearOffset = 0;
+    for (const [col, cell] of [...monthRow.cells].sort(([a], [b]) => a.length - b.length || a.localeCompare(b))) {
+      const month = months.findIndex(m => value(cell).trim().toLowerCase().startsWith(m)) + 1; if (!month) continue;
+      const match = value(dateRow.cells.get(col)).trim().match(/^(\d{1,2})\s+al\s+(\d{1,2})$/i); if (!match) throw Error('Período semanal inválido en columna ' + col);
+      const startDay = Number(match[1]), endDay = Number(match[2]); if (startDay < 1 || startDay > 31 || endDay < 1 || endDay > 31) throw Error('Día semanal inválido.');
+      if (month < previousMonth) yearOffset++; if (month === previousMonth && startDay <= previousDay) throw Error('Semanas repetidas o fuera de orden.');
+      weeks.push({ month, yearOffset, startDay, endDay, advances: [] }); columns.push(col); previousMonth = month; previousDay = startDay;
+    }
+    if (!weeks.length) continue; let omittedTonnes = 0;
+    for (const row of rows.filter(r => r.number > header.number)) {
+      const get = col => value(row.cells.get(col)).trim(), name = get(nameColumn);
+      if (columns.some(col => /^(ton|toneladas|t)$/i.test(get(col)))) { omittedTonnes = rows.filter(r => r.number > row.number && value(r.cells.get(nameColumn)).trim()).length; break; }
+      if (!name || /^TOTAL(?:\s|$)/i.test(name)) continue;
+      columns.forEach((col, i) => { const raw = get(col); if (raw) weeks[i].advances.push({ id: 'fila-' + row.number, name, metres: number(raw, col + row.number) }); });
+    }
+    candidates.push({ filename: file.name, days: [], omittedTonnes, format: 'flexible', weeks });
+  }
+  if (candidates.length !== 1) throw Error(candidates.length ? 'Usa un archivo de plan flexible con una sola mina.' : 'No se encontró el formato flexible Obra / Mes / inicio al fin.');
+  return candidates[0];
+}
+
+return {readZip,readMiningWorkbook};})();
+modules["print/plan-file.js"]=(()=>{
+function planFilePeriod(filename) {
+  const match = String(filename).match(/(?:^|\/)plan_mensual_(\d{4})-(0[1-9]|1[0-2])\.(?:xlsx|mcd)$/i);
+  if (!match || Number(match[1]) < 1900 || Number(match[1]) > 2199) throw Error('Usa el nombre plan_mensual_AAAA-MM.mcd o plan_mensual_AAAA-MM.xlsx.');
+  return match[1] + '-' + match[2];
+}
+
+return {planFilePeriod};})();
+modules["project-profile.js"]=(()=>{
+// Cross-section coordinates: u = across the work, v = above its floor.
+// CP is the exception: its circular section remains centered on its axis.
+const miningType = type => String(type || '').trim().toUpperCase() === 'TU' ? 'CR' : String(type || '').trim().toUpperCase();
+// Same signed angle from horizontal as AutoCAD: + right, - left.
+function dipOffset(line) {
+  const value=line.dip ?? line.echado;
+  const angle=value===null||value===undefined||value===''?NaN:Number(value);
+  if(!Number.isFinite(angle))throw Error('Falta el ángulo de echado para '+miningType(line.type)+'.');
+  if(Math.abs(angle)>90)throw Error('El echado debe estar entre -90° y 90°.');
+  if(Math.abs(angle)<=.01||Math.abs(angle)>=89.99)return 0;
+  return Math.sign(angle)*line.height/Math.tan(Math.abs(angle)*Math.PI/180);
+}
+function projectProfile(line, segments = 6) {
+  const width=line.width,height=line.height;
+  if (!(width>0&&height>0&&Number.isFinite(width)&&Number.isFinite(height))) throw Error('Sección de proyecto inválida.');
+  if(line.type==='CP')return Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return {u:Math.cos(a)*height/2,v:Math.sin(a)*height/2,nx:Math.cos(a),ny:Math.sin(a)};});
+  if(miningType(line.type)==='BL')return [{u:-width/2,v:0},{u:width/2,v:0},{u:width/2,v:height},{u:-width/2,v:height}];
+  if(miningType(line.type)==='CR'){
+    // Sweep u points to the left of the original polyline direction.
+    const shift=-dipOffset(line),half=width/2;
+    return [{u:-half,v:0},{u:half,v:0},{u:half+shift,v:height},{u:-half+shift,v:height}];
+  }
+  const half=width/2,radius=Math.min(width,height)/4;
+  const points=[{u:-half,v:0},{u:half,v:0},{u:half,v:height-radius,nx:1,ny:0}];
+  for(let i=1;i<=segments;i++){const a=i*Math.PI/(2*segments);points.push({u:half-radius+radius*Math.cos(a),v:height-radius+radius*Math.sin(a),nx:Math.cos(a),ny:Math.sin(a)});}
+  points.push({u:-half+radius,v:height,nx:0,ny:1});
+  for(let i=1;i<=segments;i++){const a=Math.PI/2+i*Math.PI/(2*segments);points.push({u:-half+radius+radius*Math.cos(a),v:height-radius+radius*Math.sin(a),nx:Math.cos(a),ny:Math.sin(a)});}
+  return points;
+}
+
+return {miningType,dipOffset,projectProfile};})();
+modules["print/weekly-grayscale.js"]=(()=>{
+// Shared chronological shades for the screen, PDF and weekly legend.
+function weeklyGrayPalette(items=[]) {
+  const weeks=[...new Set(items.map(item=>item.week).filter(Boolean))].sort();
+  return new Map(weeks.map((week,i)=>[week,weeks.length===1?145:Math.round(220-150*i/(weeks.length-1))]));
+}
+function grayHex(shade) { return '#'+Math.round(shade).toString(16).padStart(2,'0').repeat(3); }
+
+return {weeklyGrayPalette,grayHex};})();
+modules["print/mining-geometry.js"]=(()=>{
+const { projectProfile }=modules["project-profile.js"];
+const { weeklyGrayPalette, grayHex }=modules["print/weekly-grayscale.js"];
+const WEEK_COLORS = [0x15b8e8, 0xef9b24, 0xa967dd, 0x32b879, 0xed5977, 0xb9aa38];
+const workKey = name => String(name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+const addDays = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+const displayDate = date => { const [year, month, day] = date.split('-'); return day + '/' + month + '/' + year.slice(-2); };
+const weekLabel = (week, end) => displayDate(week) + ' - ' + displayDate(end || addDays(week, 6));
+function expandFlexiblePlan(weeks, year) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2199) throw Error('Indica el año inicial del formato flexible (1900–2199).');
+  const days = [], periods = [];
+  const date = (y, m, d) => {
+    const value = new Date(Date.UTC(y, m - 1, d));
+    if (value.getUTCFullYear() !== y || value.getUTCMonth() !== m - 1 || value.getUTCDate() !== d) throw Error('El período contiene un día inválido para el año seleccionado.');
+    return value.toISOString().slice(0, 10);
+  };
+  for (const item of weeks) {
+    const y = year + item.yearOffset, month = y + '-' + String(item.month).padStart(2, '0');
+    const start = date(y, item.month, item.startDay), rollover = item.endDay < item.startDay;
+    const next = rollover ? item.month % 12 + 1 : item.month;
+    const end = date(y + (rollover && item.month === 12 ? 1 : 0), next, item.endDay);
+    if ((Date.parse(end) - Date.parse(start)) / 86400000 > 13) throw Error('Período semanal mayor a 14 días. Revisa el encabezado.');
+    periods.push({ month, week: start, end });
+    for (const work of item.advances) days.push({ ...work, date: start, week: start, end, month });
+  }
+  return { days, periods };
+}
+function monthTitle(month) {
+  return new Date(month + '-01T12:00:00Z').toLocaleDateString('es-MX', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+const length = (a, b) => Math.hypot(...a.map((x, i) => b[i] - x));
+const lineLength = points => points.slice(1).reduce((sum, point, i) => sum + length(points[i], point), 0);
+function sliceLine(points, start, end) {
+  const pieces = []; let station = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], len = length(a, b);
+    if (len > 1e-9) {
+      const lo = Math.max(start, station), hi = Math.min(end, station + len);
+      if (hi > lo + 1e-9) {
+        const at = s => a.map((v, k) => v + (b[k] - v) * (s - station) / len);
+        pieces.push([at(lo), at(hi)]);
+      }
+    }
+    station += len;
+    if (station >= end) break;
+  }
+  return pieces;
+}
+function buildMonthlyPlan(days, lines, month, periods = []) {
+  const warnings = [], segments = [], works = [], groups = new Map(), allNames = new Map();
+  if (month && !lines.length) warnings.push('No hay líneas de diseño cargadas. Revisa que Proy_Diseno_Semanal.json contenga registros en lineas; un archivo con lineas: [] está vacío.');
+  const active = days.filter(day => (day.month || day.date.slice(0, 7)) === month && day.metres > 0);
+  const weeks = [...new Set([...active.map(day => day.week), ...periods.filter(p => p.month === month).map(p => p.week)])].sort();
+  const legend = weeks.map((week, i) => ({ week, pattern: i % 6, color: WEEK_COLORS[i % WEEK_COLORS.length], text: weekLabel(week, periods.find(p => p.month === month && p.week === week)?.end || active.find(day => day.week === week)?.end), hatch: true }));
+  for (const day of active) {
+    const key = workKey(day.name);
+    if (!allNames.has(key)) allNames.set(key, new Set());
+    allNames.get(key).add(day.id || key);
+    if (!groups.has(key)) groups.set(key, { name: day.name, weeks: new Map() });
+    const group = groups.get(key); group.weeks.set(day.week, (group.weeks.get(day.week) || 0) + day.metres);
+  }
+  const byName = new Map();
+  const numbers = new Map([...groups.keys()].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((key, i) => [key, i + 1]));
+  for (const line of lines) {
+    const key = workKey(line.name);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(line);
+  }
+  let requested = 0, shown = 0, matched = 0;
+  for (const [key, group] of groups) {
+    const total = [...group.weeks.values()].reduce((a, b) => a + b, 0); requested += total;
+    const found = byName.get(key) || [];
+    if (allNames.get(key).size > 1) { warnings.push(group.name + ': nombre repetido en Excel con distintos ID.'); continue; }
+    if (found.length !== 1) { if (lines.length) warnings.push(group.name + (found.length ? ': varias líneas del JSON con el mismo nombre.' : ': no tiene una línea de diseño con ese nombre en el JSON cargado.')); continue; }
+    const line = found[0];
+    if(line.type==='BL'){warnings.push(group.name+': el rebaje BL se representa con sus dos límites en Proy_Diseno_General.json y la animación del plan anual; no como un tramo de avance lineal mensual.');continue;}
+    if (!line.visible) { warnings.push(group.name + ': layer apagado/congelado o línea oculta.'); continue; }
+    if (line.closed || line.points.length < 2 || !line.points.every(p => p.length === 3 && p.every(Number.isFinite))) { warnings.push(group.name + ': línea cerrada o geometría inválida.'); continue; }
+    if (!(line.width > 0 && line.height > 0 && Number.isFinite(line.width) && Number.isFinite(line.height))) { warnings.push(group.name + ': falta ancho/alto válido en Xdata.'); continue; }
+    const available = lineLength(line.points); matched++; let station = 0;
+    if (Math.min(total, available) > 1e-6) {
+      const midpoint = Math.min(total, available) / 2;
+      const piece = sliceLine(line.points, 0, midpoint).at(-1);
+      works.push({ number: numbers.get(key), name: group.name, point: piece[1], width: line.width, height: line.height, type: line.type, dip: line.dip, category: line.category, geology: line.geology, structure: line.structure, notes: line.notes });
+    }
+    for (const item of legend) {
+      const metres = group.weeks.get(item.week) || 0;
+      const end = Math.min(available, station + metres);
+      for (const [a, b] of sliceLine(line.points, station, end)) segments.push({ a, b, type: line.type, dip: line.dip, width: line.width, height: line.height, color: item.color, pattern: item.pattern, week: item.week, name: group.name });
+      shown += Math.max(0, end - station); station += metres;
+    }
+    if (total > available + .001) warnings.push(group.name + ': plan ' + total.toFixed(2) + ' m; línea ' + available.toFixed(2) + ' m. Se muestra hasta su final.');
+  }
+  works.sort((a, b) => a.number - b.number);
+  return { month, title: month ? 'Plan de minado · ' + monthTitle(month) : '', legend, works, segments, warnings, matched, requested, shown };
+}
+function clipPolygon(points, width, height) {
+  for (const [axis, limit, sign] of [[0, 0, 1], [0, width, -1], [1, 0, 1], [1, height, -1]]) {
+    const out = []; if (!points.length) return out;
+    let a = points.at(-1);
+    for (const b of points) {
+      const ai = (a[axis] - limit) * sign >= 0, bi = (b[axis] - limit) * sign >= 0;
+      if (ai !== bi) { const t = (limit - a[axis]) / (b[axis] - a[axis]); out.push(a.map((v, i) => v + t * (b[i] - v))); }
+      if (bi) out.push(b); a = b;
+    }
+    points = out;
+  }
+  return points;
+}
+function projectMiningPlan(THREE, segments, camera, origin, width, height, elevation = 'floor', viewId = 'plan') {
+  const groups=new Map(),works=new Map(),point=new THREE.Vector3();
+  const pixelsPerMetre=height*(camera.zoom||1)/(camera.top-camera.bottom);
+  const project=coordinates=>{point.set(...coordinates).sub(origin);point.set(point.x,point.z,-point.y).project(camera);return [(point.x+1)*width/2,(1-point.y)*height/2];};
+  for(const segment of segments){
+    if(!works.has(segment.name))works.set(segment.name,[]);
+    const a=project(segment.a),b=project(segment.b),dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    let normal=length>1e-8?[dy/length,-dx/length]:null;
+    if(normal && viewId!=='plan' && segment.type!=='CP' && (normal[1]>1e-8 || (Math.abs(normal[1])<1e-8 && normal[0]<0)))normal=normal.map(v=>-v);
+    const centered=viewId==='plan'||segment.type==='CP'||elevation==='center';
+    const size=(viewId==='plan'||segment.type==='CP'?segment.width:segment.height)*pixelsPerMetre;
+    works.get(segment.name).push({segment,a,b,length,normal,low:centered?-size/2:0,high:centered?size/2:size});
+  }
+  function add(piece,polygon){
+    polygon=clipPolygon(polygon,width,height);if(polygon.length<3)return;
+    const s=piece.segment;
+    if(!groups.has(s.week))groups.set(s.week,{week:s.week,color:s.color,pattern:s.pattern||0,polygons:[],edges:new Map()});
+    const group=groups.get(s.week);group.polygons.push(polygon);
+    // Cancel only internal joins of this work and week, leaving true weekly boundaries.
+    for(let i=0;i<polygon.length;i++){
+      const a=polygon[i],b=polygon[(i+1)%polygon.length],key=s.name+'|'+[a,b].map(p=>p.map(v=>v.toFixed(5)).join(',')).sort().join('|');
+      const edge=group.edges.get(key);if(edge)edge.count++;else group.edges.set(key,{a,b,count:1});
+    }
+  }
+  const connected=(left,right)=>left&&right&&Math.hypot(...left.segment.b.map((v,i)=>v-right.segment.a[i]))<1e-5;
+  const join=(a,b,offset)=>{
+    if(!a||!b||!a.normal||!b.normal)return (a?.normal||b?.normal||[0,-1]).map(v=>v*offset);
+    const n=a.normal.map((v,i)=>v+b.normal[i]),den=n[0]*b.normal[0]+n[1]*b.normal[1];
+    if(den<.1)return b.normal.map(v=>v*offset);
+    const result=n.map(v=>v*offset/den),length=Math.hypot(...result),limit=Math.abs(offset)*4;
+    return length>limit&&length>0?result.map(v=>v*limit/length):result;
+  };
+  for(const pieces of works.values()){
+    if(pieces.every(p=>!p.normal)){
+      // An end-on work has a cross-section, not an invented length for hidden advances.
+      for(const piece of pieces){
+        const s=piece.segment,profile=viewId==='plan'&&s.type!=='CP'?[{u:-s.width/2,v:-s.width/2},{u:s.width/2,v:-s.width/2},{u:s.width/2,v:s.width/2},{u:-s.width/2,v:s.width/2}]:projectProfile(s);
+        add(piece,profile.map(p=>[piece.a[0]+p.u*pixelsPerMetre,piece.a[1]-p.v*pixelsPerMetre]));
+      }
+      continue;
+    }
+    for(let i=0;i<pieces.length;i++){
+      const p=pieces[i];if(!p.normal)continue;
+      const previous=connected(pieces[i-1],p)?pieces[i-1]:null,next=connected(p,pieces[i+1])?pieces[i+1]:null;
+      const at=(point,offset,first)=>{const vector=first?join(previous,p,offset):join(p,next,offset);return point.map((v,k)=>v+vector[k]);};
+      add(p,[at(p.a,p.low,true),at(p.b,p.low,false),at(p.b,p.high,false),at(p.a,p.high,true)]);
+    }
+  }
+  return [...groups.values()].map(({edges,...group})=>({...group,boundaries:[...edges.values()].filter(e=>e.count===1).map(e=>[e.a,e.b])}));
+}
+// Clip diagonal hatch lines to the union of projected prisms. Shared by screen and PDF.
+function hatchLines(polygons, spacing = 7) {
+  if (!polygons.length) return [];
+  const extents = polygons.flat().map(p => p[0] + p[1]);
+  const min = Math.min(...extents), max = Math.max(...extents), result = [];
+  for (let d = Math.ceil(min / spacing) * spacing; d <= max; d += spacing) {
+    const intervals = [];
+    for (const polygon of polygons) {
+      const xs = [];
+      for (let i = 0; i < polygon.length; i++) {
+        const a = polygon[i], b = polygon[(i + 1) % polygon.length], da = a[0] + a[1], db = b[0] + b[1];
+        if ((da <= d && db > d) || (db <= d && da > d)) { const t = (d - da) / (db - da); xs.push(a[0] + t * (b[0] - a[0])); }
+      }
+      if (xs.length > 1) intervals.push([Math.min(...xs), Math.max(...xs)]);
+    }
+    intervals.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const interval of intervals) { const last = merged.at(-1); if (last && interval[0] <= last[1] + 1e-6) last[1] = Math.max(last[1], interval[1]); else merged.push([...interval]); }
+    for (const [a, b] of merged) result.push([[a, d - a], [b, d - b]]);
+  }
+  return result;
+}
+function hatchPatternLines(polygons, spacing, pattern = 0) {
+  const rotations = [[0], [Math.PI / 2], [-Math.PI / 4], [Math.PI / 4], [0, Math.PI / 2], [-Math.PI / 4, Math.PI / 4]][pattern % 6];
+  return rotations.flatMap(angle => {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const rotated = polygons.map(poly => poly.map(([x, y]) => [x * c - y * s, x * s + y * c]));
+    return hatchLines(rotated, spacing).map(line => line.map(([x, y]) => [x * c + y * s, -x * s + y * c]));
+  });
+}
+const PRINT_PLAN_OPACITY = .55;
+function drawMiningPlan(ctx, projected, monochrome = false, shades = weeklyGrayPalette(projected), opacity = 1) {
+  ctx.save();ctx.globalAlpha=opacity;
+  for(const group of [...projected].sort((a,b)=>String(a.week).localeCompare(String(b.week)))){
+    ctx.fillStyle=monochrome?grayHex(shades.get(group.week)??145):'#'+group.color.toString(16).padStart(6,'0');
+    ctx.beginPath();for(const polygon of group.polygons){ctx.moveTo(...polygon[0]);polygon.slice(1).forEach(p=>ctx.lineTo(...p));ctx.closePath();}ctx.fill();
+  }
+  ctx.globalAlpha=1;ctx.strokeStyle=monochrome?'#222222':'#334155';ctx.lineWidth=.65;ctx.beginPath();let hasBoundary=false;
+  for(const group of projected)for(const [a,b] of group.boundaries||[]){ctx.moveTo(...a);ctx.lineTo(...b);hasBoundary=true;}if(hasBoundary)ctx.stroke();ctx.restore();
+}
+
+return {WEEK_COLORS,workKey,weekLabel,expandFlexiblePlan,monthTitle,lineLength,sliceLine,buildMonthlyPlan,projectMiningPlan,hatchLines,hatchPatternLines,PRINT_PLAN_OPACITY,drawMiningPlan};})();
+modules["print/production-data.js"]=(()=>{
+const { expandFlexiblePlan, buildMonthlyPlan }=modules["print/mining-geometry.js"];
+const { planFilePeriod }=modules["print/plan-file.js"];
+function workbookMonths(workbook, filename) {
+  const base = planFilePeriod(filename);
+  const values = workbook.format === 'flexible' ? expandFlexiblePlan(workbook.weeks, Number(base.slice(0, 4))) : { days: workbook.days, periods: [] };
+  const months = [...new Set(values.days.filter(d => d.metres > 0).map(d => d.month || d.date.slice(0, 7)))].sort();
+  return months.map(period => ({ period, days: values.days, periods: values.periods }));
+}
+function monthlyRecord(workbook, filename, month, lines, designFile) {
+  const plan = buildMonthlyPlan(month.days, lines, month.period, month.periods);
+  plan.calendarNote = workbook.format === 'flexible' ? 'Períodos reales del plan flexible.' : 'Avances de los días del mes seleccionado.';
+  return { period: month.period, filename, designFile, plan, enabled: false, labels: false };
+}
+function combinedPlan(records) {
+  const active = records.filter(r => r.enabled && r.available !== false);
+  if (!active.length) return null;
+  const months = active.map(r => r.period).sort();
+  const segments = active.flatMap(r => r.plan.segments);
+  const names = [...new Set(active.flatMap(r => r.plan.works.map(w => w.name)))].sort((a,b) => a.localeCompare(b, 'es', { numeric: true }));
+  const works = names.map((name, i) => ({ ...active.flatMap(r => r.plan.works).find(w => w.name === name), number: i + 1 }));
+  const legend = [...new Map(active.flatMap(r => r.plan.legend).map(w => [w.week, w])).values()].sort((a,b) => a.week.localeCompare(b.week));
+  return { month: months.join('_'), title: active.length === 1 ? active[0].plan.title : 'Planes de producción · ' + months.join(', '),
+    segments, works, legend, warnings: active.flatMap(r => r.plan.warnings), elevation: 'floor', labels: false,
+    labelPlans: active.filter(r => r.labels).map(r => r.plan), calendarNote: 'Períodos reales de los planes publicados.',
+    shown: active.reduce((n,r) => n + r.plan.shown, 0), requested: active.reduce((n,r) => n + r.plan.requested, 0) };
+}
+
+return {workbookMonths,monthlyRecord,combinedPlan};})();
+modules["print/monthly-plan-package.js"]=(()=>{
+const { planFilePeriod }=modules["print/plan-file.js"];
+const { workbookMonths }=modules["print/production-data.js"];
+const fail = message => { throw Error('Plan mensual: ' + message); };
+const validPeriod = period => /^(?:19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(period);
+const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+function advances(items) {
+  if (!Array.isArray(items) || items.length > 100000) fail('lista de avances inválida.');
+  for (const item of items) {
+    if (!item || typeof item.name !== 'string' || !item.name.trim() || !Number.isFinite(item.metres) || item.metres < 0) fail('obra sin nombre o metros inválidos.');
+  }
+}
+function checkedWorkbook(book, period) {
+  if (!book || !['flexible', 'daily'].includes(book.format)) fail('formato del libro no reconocido.');
+  if (book.format === 'flexible') {
+    if (!Array.isArray(book.weeks) || !book.weeks.length || book.weeks.length > 1000) fail('faltan semanas.');
+    for (const week of book.weeks) {
+      if (!week || !Number.isInteger(week.month) || week.month < 1 || week.month > 12 || !Number.isInteger(week.yearOffset) || week.yearOffset < 0 || week.yearOffset > 10 || !Number.isInteger(week.startDay) || !Number.isInteger(week.endDay) || week.startDay < 1 || week.startDay > 31 || week.endDay < 1 || week.endDay > 31) fail('periodo semanal inválido.');
+      advances(week.advances);
+    }
+  } else {
+    advances(book.days);
+    for (const day of book.days) if (!date(day.date) || (day.week !== undefined && !date(day.week))) fail('fecha diaria inválida.');
+  }
+  const filename = 'plan_mensual_' + period + '.xlsx';
+  const normalized = { ...book, filename };
+  const months = workbookMonths(normalized, filename);
+  if (!months.some(month => month.period === period)) fail('el libro no contiene avances positivos para ' + period + '. Revisa el mes y el año seleccionados.');
+  return normalized;
+}
+function createMonthlyPlanDocument(workbook, period) {
+  if (!validPeriod(period)) fail('indica un periodo AAAA-MM entre 1900 y 2199.');
+  return { format: 'MineCAD.MonthlyPlan', version: 1, period, source: { filename: String(workbook.filename || '') }, workbook: checkedWorkbook(workbook, period) };
+}
+function readMonthlyPlanDocument(data, filename) {
+  if (!data || data.format !== 'MineCAD.MonthlyPlan' || data.version !== 1 || !validPeriod(data.period)) fail('se esperaba un MCD de plan mensual MineCAD.MonthlyPlan v1.');
+  if (planFilePeriod(filename) !== data.period) fail('el periodo del nombre del archivo no coincide con su contenido (' + data.period + ').');
+  return checkedWorkbook(data.workbook, data.period);
+}
+function monthlyPlanSummary(data) {
+  const book = readMonthlyPlanDocument(data, 'plan_mensual_' + data.period + '.mcd');
+  return workbookMonths(book, book.filename).map(month => ({ period: month.period, metres: month.days.filter(day => (day.month || day.date.slice(0, 7)) === month.period).reduce((sum, day) => sum + day.metres, 0), weeks: month.periods }));
+}
+
+return {createMonthlyPlanDocument,readMonthlyPlanDocument,monthlyPlanSummary};})();
+globalThis.MineCADMonthly={...modules["print/monthly-plan-package.js"],...modules["print/plan-file.js"],readMiningWorkbook:modules["print/xlsx-reader.js"].readMiningWorkbook};})();
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),C=globalThis.MineCADCore,M=globalThis.MineCADMonthly;
+let files=[],urls=[],busy=false,stop=false;
+const fmt=n=>n>=1e6?(n/1e6).toFixed(2)+' MB':(n/1000).toFixed(1)+' KB';
+const isExcel=file=>/\.xlsx$/i.test(file.name);
+function update(){
+ const root=$('files');root.replaceChildren();
+ for(const file of files){const div=document.createElement('div');div.className='item';const title=document.createElement('strong');title.textContent=file.name;const info=document.createElement('small');info.textContent=fmt(file.size)+(isExcel(file)?' · Excel de plan mensual':'');div.append(title,info);root.append(div);}
+ if(!files.length)root.textContent='Sin archivos seleccionados.';
+ $('run').disabled=busy||!files.length;$('monthlybox').hidden=!files.some(isExcel);
+}
+function mode(){const m=$('mode').value;$('repbox').hidden=m!=='pack';$('pwbox').hidden=m==='mesh';$('confirmbox').hidden=m!=='pack';$('warning').hidden=m==='pack';}
+$('mode').onchange=mode;
+$('pick').onchange=event=>{if(!busy){for(const file of event.target.files)if(!files.some(x=>x.name===file.name&&x.size===file.size&&x.lastModified===file.lastModified))files.push(file);update();}event.target.value='';};
+$('clear').onclick=()=>{if(!busy){files=[];update();}};
+$('cancel').onclick=()=>{stop=true;$('state').textContent='Cancelación solicitada; se terminará el archivo actual.';};
+function clearResults(){for(const url of urls)URL.revokeObjectURL(url);urls=[];$('results').replaceChildren();}
+function result(name,source,data,caption){
+ const row=document.createElement('div');row.className='item';const line=document.createElement('div');line.className='line';const left=document.createElement('div');const title=document.createElement('strong');title.textContent=name;const info=document.createElement('small');info.textContent=fmt(source.size)+' → '+fmt(data.length)+' · '+caption;left.append(title,info);
+ const link=document.createElement('a');link.className='download';link.textContent='Guardar';link.download=name;link.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));urls.push(link.href);line.append(left,link);row.append(line);$('results').append(row);
+}
+function error(file,e){const box=document.createElement('div');box.className='item error';box.textContent=file.name+': '+e.message;$('results').append(box);}
+$('run').onclick=async()=>{
+ if(busy||!files.length)return;
+ const operation=$('mode').value,representation=$('rep').value,gzip=$('gzip').checked,password=$('password').value,manualPeriod=$('plan-period').value;
+ if(operation!=='mesh'&&password.length<12){$('state').textContent='Introduce una frase de contraseña de al menos 12 caracteres.';return;}
+ if(operation==='pack'&&password!==$('confirm').value){$('state').textContent='Las contraseñas no coinciden.';return;}
+ if(operation==='mesh'&&!confirm('MCDB no está cifrado. ¿Continuar?'))return;
+ busy=true;stop=false;update();for(const id of ['clear','pick','mode','rep','gzip','plan-period'])$(id).disabled=true;$('cancel').disabled=false;clearResults();$('progress').max=files.length;$('progress').value=0;
+ let ok=0,fail=0;
+ try{
+  for(const file of files){
+   if(stop)break;$('state').textContent='Procesando '+file.name;await new Promise(resolve=>requestAnimationFrame(resolve));
+   try{
+    if(file.size>512*1024*1024+80)throw Error('Archivo superior al límite experimental.');
+    let raw=new Uint8Array(await file.arrayBuffer()),output,name=file.name.replace(/\.[^/.]+$/,''),ext,caption;
+    if(isExcel(file)){
+     if(operation!=='pack')throw Error('Para Excel mensual selecciona Proteger — .mcd.');
+     if(representation==='mesh')throw Error('El plan mensual contiene datos. Selecciona Automático o JSON original.');
+     let period;try{period=M.planFilePeriod(file.name);}catch{period=manualPeriod;}
+     if(!period)throw Error('Indica el periodo del plan, o usa el nombre plan_mensual_AAAA-MM.xlsx.');
+     const document=M.createMonthlyPlanDocument(await M.readMiningWorkbook(file),period);
+     raw=new TextEncoder().encode(JSON.stringify(document));name='plan_mensual_'+period;
+     const summary=M.monthlyPlanSummary(document);
+     caption='Plan mensual · '+summary.map(row=>row.period+': '+row.metres.toFixed(2)+' m').join(' / ');
+    }
+    if(operation==='pack'){
+     const packed=await C.pack(raw,{password,gzip,representation:isExcel(file)?'json':representation});
+     output=packed.data;ext='.mcd';caption=(caption||(packed.kind===1?'MCDB':'JSON original'))+' · '+(packed.compressed?'GZIP · ':'')+'AES-GCM';
+     if(isExcel(file)){
+      const verified=await C.unpack(output,password);
+      if(verified.kind!==C.KIND.json||new TextDecoder().decode(verified.data)!==new TextDecoder().decode(raw))throw Error('No se pudo verificar el plan cifrado.');
+      M.readMonthlyPlanDocument(JSON.parse(new TextDecoder().decode(verified.data)),name+'.mcd');
+     }
+    }else if(operation==='mesh'){const prepared=C.prepare(raw,'mesh');output=prepared.data;ext='.mcdb';caption='SIN CIFRADO';}
+    else{const opened=await C.unpack(raw,password);output=opened.data;ext=opened.kind===1?'.mcdb':'.json';caption='DESCIFRADO · SIN CIFRADO';}
+    result(name+ext,file,output,caption);ok++;
+   }catch(e){error(file,e);fail++;}
+   $('progress').value++;
+  }
+ }finally{
+  busy=false;$('password').value='';$('confirm').value='';$('cancel').disabled=true;for(const id of ['clear','pick','mode','rep','gzip','plan-period'])$(id).disabled=false;update();$('state').textContent=(stop?'Proceso detenido. ':'Proceso terminado. ')+ok+' correctos, '+fail+' errores.';
+ }
+};
+mode();update();
+})();
+
+</script>
+</body></html>

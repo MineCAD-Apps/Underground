@@ -2,6 +2,8 @@
 
 Carga `Exportar_stl.lsp` con **APPLOAD**.
 
+Para agrupar diseños por mes, consulta [Planes mensuales](./PLANES_MENSUALES.md). Para convertir el Excel mensual a MCD, usa [MineCAD Encoder](./MineCAD_Encoder_Local.html) y sus [instrucciones](./ENCODER_PLAN_MENSUAL.md).
+
 | Uso | Layer de ejemplo | Comando | Archivo generado |
 | --- | --- | --- | --- |
 | Proyecto completo | `Proy_Diseno_General_Rampa` | `EXPORTGENERAL` | `Proy_Diseno_General.json` |
