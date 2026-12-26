@@ -48,6 +48,12 @@ export function meshCategory(layer,fallback='topografia'){
   if(/^Proy_/i.test(layer))return 'proyectos';
   return fallback;
 }
+export function meshColor(object,fallback=0x62bb46){
+  // The exporter already resolves ByLayer/TrueColor to RGB. sourceACI may be
+  // 256 (ByLayer), so it must never be interpreted as a packed RGB value.
+  const color=object?.color;
+  return typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color)?parseInt(color.slice(1),16):fallback;
+}
 export function meshGeometry(THREE,object,cadToScene){
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.BufferAttribute(object.vertices instanceof Float32Array?object.vertices:Float32Array.from(object.vertices),3));

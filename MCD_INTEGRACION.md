@@ -33,7 +33,7 @@ Ejemplo de catálogo (nombres ficticios):
       }
     }
 
-Un paquete puede contener numerosos objetos. Se crean mallas independientes con ID estable (archivo + identificador y ordinal); Geo_ y Proy_ tienen prioridad sobre la categoría del catálogo. El resto conserva la categoría declarada. Los colores y opacidad siguen las convenciones del visor. Los orígenes Float64 se aplican a los objetos antes de centrar el conjunto; sus vértices locales Float32 e índices se entregan a Three.js, conservando el orden y el giro CAD a Y-up. Se usa sombreado plano para la geometría nueva, como en los STL. No se reconstruye ningún STL.
+Un paquete puede contener numerosos objetos. Se crean mallas independientes con ID estable (archivo + identificador y ordinal); Geo_ y Proy_ tienen prioridad sobre la categoría del catálogo. El resto conserva la categoría declarada. Cada malla usa su `color` RGB exportado (`#RRGGBB`), ya resuelto desde ByLayer/TrueColor en AutoCAD; `sourceACI:256` es una referencia ByLayer, no un color RGB. Si falta un color válido, se conserva el color de categoría, sin asignación aleatoria. Los proyectos mantienen su transparencia y la topografía pasa a azul semitransparente al consultar servicios; al salir recupera su color original. Los colores también pasan al listado, los contornos de corte y la impresión. Los orígenes Float64 se aplican a los objetos antes de centrar el conjunto; sus vértices locales Float32 e índices se entregan a Three.js, conservando el orden y el giro CAD a Y-up. Se usa sombreado plano para la geometría nueva, como en los STL. No se reconstruye ningún STL.
 
 Para proteger también los metadatos del catálogo, cifrar el catálogo como JSON genérico en models.mcd y sustituir models.json por el puntero mínimo:
 

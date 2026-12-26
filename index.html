@@ -675,7 +675,7 @@
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
 import { bindMcdCredentials } from './minecad-auth.js';
-import { fetchMineData, fetchMeshDocument, meshCategory, meshGeometry, extension } from './minecad-data.js';
+import { fetchMineData, fetchMeshDocument, meshCategory, meshColor, meshGeometry, extension } from './minecad-data.js?v=84';
 const mcdButton=document.getElementById('btn-mcd-credentials');
 if(document.documentElement.classList.contains('dashboard-embed'))document.body.append(mcdButton);
 bindMcdCredentials(mcdButton);
@@ -884,14 +884,17 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     material.needsUpdate = true;
     if (!model.networkWire && contextStyle) {
       model.networkWire = new THREE.Mesh(model.mesh.geometry, new THREE.MeshBasicMaterial({
-        color: model.category === 'geologia' ? 0xff7a70 : 0x53b9ff,
+        color: networkView && model.category === 'topografia' ? 0x53b9ff : displayColor,
         wireframe: true, transparent: true, opacity: 0.12,
         depthWrite: false, side: THREE.DoubleSide
       }));
       model.networkWire.raycast = () => {};
       model.mesh.add(model.networkWire);
     }
-    if (model.networkWire) model.networkWire.visible = contextStyle;
+    if (model.networkWire) {
+      model.networkWire.visible = contextStyle;
+      model.networkWire.material.color.setHex(networkView && model.category === 'topografia' ? 0x53b9ff : displayColor);
+    }
   }
 
   function setNetworkView(enabled) {
@@ -1116,8 +1119,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
           // Each object has its own stable ID, including for printing and the BL editor.
           const path=model.path+'#'+encodeURIComponent(String(object.id??i))+'-'+i;
           const child={...model,path,name:layer,displayName:layer.replace(/^(Proy_|Geo_)/i,''),category,
-            color:CATEGORY_COLORS[category],visible:category!=='geologia',opacity:category==='proyectos'?.18:1,
-            ...preferences.get(path)};
+            visible:category!=='geologia',opacity:category==='proyectos'?.18:1,
+            ...preferences.get(path),color:meshColor(object,CATEGORY_COLORS[category])};
           const {geometry,position}=meshGeometry(THREE,object,cadToScene);
           return [{model:child,geo:geometry,position}];
         });
@@ -2032,7 +2035,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
      SERVICE WORKER
   ═══════════════════════════════════════════════ */
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js?v=83-sesion-minecad', { updateViaCache: 'none' }).catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=84-colores-autocad', { updateViaCache: 'none' }).catch(() => {});
   }
 
   /* ═══════════════════════════════════════════════

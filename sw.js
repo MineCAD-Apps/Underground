@@ -1,10 +1,11 @@
-const CACHE = 'visor-mina-v83-sesion-minecad';
+const CACHE = 'visor-mina-v84-colores-autocad';
 
 const PRECACHE = [
   './minecad-core.js',
   './minecad-auth.js',
   './minecad-vault.js',
   './minecad-data.js',
+  './minecad-data.js?v=84',
   './minecad-auth.css',
   './minecad-theme.css?v=77',
   './section-controls.js?v=78',
