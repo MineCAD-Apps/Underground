@@ -130,7 +130,8 @@ globalThis.MineCADCore=(()=>{
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  }
  async function pack(input,{password,gzip=true,representation='auto'}={}){
-  checkPassword(password);check(['auto','mesh','json'].includes(representation),'Representación desconocida.');
+  if(typeof password==='string')checkPassword(password);
+  check(['auto','mesh','json'].includes(representation),'Representación desconocida.');
   const {kind,data}=prepare(input,representation),rawLength=data.length;
   let stored=data,compressed=false;
   if(gzip){const candidate=await transformStream(data,true,MAX+1024*1024);if(candidate.length<data.length){stored=candidate;compressed=true}}

@@ -23,6 +23,10 @@ if(typeof window!=='undefined'){
   try{channel=new BroadcastChannel('minecad-mcd-v1');channel.onmessage=e=>{if(e.data==='forget'){lockLocal();reload();}};}catch{}
 }
 function lockedError(){return Error('Contenido MCD bloqueado. Usa el botón MCD para desbloquear.');}
+function sharedSession(){
+  try{const top=window.top;if(top!==window&&top.location.origin===location.origin&&top.MineCADSession?.version===1)return top.MineCADSession;}catch{}
+  return null;
+}
 function makeDialog(){
   if(dialog)return dialog;
   dialog=document.createElement('dialog');dialog.className='mcd-dialog';
@@ -68,6 +72,7 @@ async function establish(bytes){
   throw lockedError();
 }
 export async function unlockMcd(bytes){
+  const shared=sharedSession();if(shared)return shared.unlock(bytes);
   MineCADCore.inspect(bytes); // Exclude malformed headers before asking for credentials.
   await ready;
   while(pending){try{await pending}catch{} if(locked)throw lockedError();}
@@ -80,7 +85,17 @@ export async function unlockMcd(bytes){
   const task=establish(bytes);pending=task;
   try{return await task;}finally{if(pending===task)pending=null;}
 }
+// Used only by the owner-side publisher after a real MCD authenticated the key.
+// The operation returns ciphertext, never the CryptoKey or password.
+export async function sealMcdJson(value){
+  const shared=sharedSession();if(shared)return shared.seal(value);
+  await ready;if(locked||!confirmed||!key)throw lockedError();
+  const epoch=generation,packed=await MineCADCore.pack(new TextEncoder().encode(JSON.stringify(value)),{password:key,representation:'json'});
+  if(epoch!==generation)throw lockedError();
+  return packed;
+}
 export function bindMcdCredentials(element){
+  if(sharedSession()){element.hidden=true;return;}
   button=element;render();
   button.addEventListener('click',async()=>{
     await ready;
