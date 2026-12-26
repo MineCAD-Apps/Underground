@@ -11,7 +11,9 @@
 ;;  Los STL conservan el prefijo para evitar colisiones.
 ;;
 ;;  Revision: exportacion sin aislamiento de capas (corrige Invalid layer).
-;;  Comandos: EXPORTSTL (Todo/General/Semanal), EXPORTGENERAL y EXPORTSEMANAL (alias: EXPORTPROY y EXPORTPLAN).
+;;  Comandos: EXPORTSTL (Todo/General/Semanal/Elegir), EXPORTGENERAL y EXPORTSEMANAL (alias: EXPORTPROY y EXPORTPLAN).
+;;  Plan mensual: Proyecto_Diseno_Semanal_MM-AA (alias Proy_Diseno_Semanal_MM-AA).
+;;  Un solo Proy_Diseno_Semanal.json conserva las lineas separadas por mes.
 ;;  AutoCAD 2020–2026  |  Héctor © 2025
 ;; ============================================================
 
@@ -19,12 +21,59 @@
 
 ;; Los modos General y Semanal no consultan ni exporta solidos ni curvas de nivel.
 (defun c:EXPORTSTL (/ option)
-  (princ "\nTodo: STL, superficie y ambos disenos. General: proyectos completos. Semanal: plan por semanas.")
-  (initget "Todo General Semanal")
-  (setq option (getkword "\nExportar [Todo/General/Semanal] <Todo>: "))
-  (cond ((equal option "Semanal") (c:EXPORTSEMANAL)) ((equal option "General") (c:EXPORTGENERAL)) (T (stl:export-all)))
+  (princ "\nTodo: STL, superficie y ambos disenos. General: proyectos completos. Semanal: plan por semanas. Elegir: solo STL de solidos elegidos.")
+  (initget "Todo General Semanal Elegir")
+  (setq option (getkword "\nExportar [Todo/General/Semanal/Elegir] <Todo>: "))
+  (cond ((equal option "Elegir") (c:EXPORTSELECCION)) ((equal option "Semanal") (c:EXPORTSEMANAL)) ((equal option "General") (c:EXPORTGENERAL)) (T (stl:export-all)))
   (princ)
 )
+
+
+;; Exportacion parcial: no modifica los JSON existentes.
+(defun c:EXPORTSELECCION (/ ss i ent layTable pair group outDir path
+                            origFiledia count failed answer *error*)
+  (setq origFiledia (getvar "FILEDIA"))
+  (defun *error* (msg)
+    (setvar "FILEDIA" origFiledia)
+    (if (and msg (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*EXIT*")))
+      (princ (strcat "\nError: " msg)))
+    (princ))
+  (setq ss (ssget "_I" '((0 . "3DSOLID"))))
+  (if (null ss)
+    (progn
+      (princ "\nSelecciona los solidos 3D que deseas exportar: ")
+      (setq ss (ssget '((0 . "3DSOLID"))))))
+  (cond
+    ((null ss) (princ "\nNo se seleccionaron solidos 3D."))
+    ((setq outDir (stl:browse-for-folder "Carpeta de destino para los STL seleccionados"))
+      (if (not (wcmatch (substr outDir (strlen outDir) 1) "[/\\]"))
+        (setq outDir (strcat outDir "\\")))
+      (setq i 0 count 0 failed 0)
+      (repeat (sslength ss)
+        (setq ent (ssname ss i) i (1+ i)
+              layTable (stl:push-assoc layTable (cdr (assoc 8 (entget ent))) ent)))
+      (setvar "FILEDIA" 0)
+      (foreach pair layTable
+        (setq group (ssadd)
+              path (strcat outDir (car pair) ".stl") answer "Si")
+        (foreach ent (cdr pair) (ssadd ent group))
+        (if (findfile path)
+          (progn
+            (initget "Si No")
+            (setq answer (getkword (strcat "\nYa existe " (car pair) ".stl. Reemplazar con la seleccion [Si/No] <No>: ")))))
+        (if (equal answer "Si")
+          (progn
+            (princ (strcat "\nExportando [" (car pair) "] ..."))
+            (if (stl:write-stl group path)
+              (setq count (1+ count))
+              (setq failed (1+ failed))))
+          (setq failed (1+ failed))))
+      (princ (strcat "\nSTL exportados: " (itoa count)
+                     "; omitidos o fallidos: " (itoa failed)
+                     ". JSON sin cambios.")))
+    (T (princ "\nCancelado.")))
+  (setvar "FILEDIA" origFiledia)
+  (princ))
 
 (defun stl:export-all ( / outDir ss i ent layName layTable
                        modelLists jsonPath fh origFiledia
@@ -401,6 +450,34 @@
 )
 
 
+;; Capas nuevas: Proyecto_Diseno_Semanal_MM-AA, con sufijo _Obra opcional.
+;; Se conserva Proy_Diseno_Semanal_MM-AA como alias. AA pertenece a 2000-2099.
+(defun stl:weekly-prefix (layer / upper found prefix)
+  (setq upper (strcase layer))
+  (foreach prefix '("PROYECTO_DISENO_SEMANAL" "PROY_DISENO_SEMANAL")
+    (if (or (= upper prefix) (= (substr upper 1 (1+ (strlen prefix))) (strcat prefix "_")))
+      (setq found prefix)))
+  found)
+
+;; (dated "AAAA-MM"), (legacy) o (invalid "causa").
+(defun stl:weekly-period-info (layer / prefix suffix size month)
+  (setq prefix (stl:weekly-prefix layer)
+        suffix (if (> (strlen layer) (strlen prefix)) (substr layer (+ 2 (strlen prefix))) "")
+        size (strlen suffix))
+  (cond
+    ((and (>= size 5) (wcmatch (substr suffix 1 5) "##-##")
+          (or (= size 5) (= (substr suffix 6 1) "_"))
+          (>= (setq month (atoi (substr suffix 1 2))) 1) (<= month 12))
+      (list "dated" (strcat "20" (substr suffix 4 2) "-" (substr suffix 1 2))))
+    ((and (= prefix "PROY_DISENO_SEMANAL")
+          (or (= size 0) (not (wcmatch (substr suffix 1 1) "#"))))
+      (list "legacy"))
+    (T (list "invalid" "Periodo de layer invalido: usa Proyecto_Diseno_Semanal_MM-AA (ejemplo 12-26), con mes de 01 a 12 y ano de dos cifras."))))
+
+(defun stl:design-layer-p (layer prefix)
+  (if (= prefix "PROY_DISENO_SEMANAL") (stl:weekly-prefix layer)
+    (or (= (strcase layer) prefix) (= (substr (strcase layer) 1 (1+ (strlen prefix))) (strcat prefix "_")))))
+
 ;; Devuelve (numero-de-errores registro...). No cambia direccion ni layers.
 (defun stl:plan-data () (stl:design-data "PROY_DISENO_SEMANAL"))
 (defun stl:project-data () (stl:design-data "PROY_DISENO_GENERAL"))
@@ -412,18 +489,25 @@
   (foreach reason reasons (princ (strcat "\n  - " reason)))
 )
 
-(defun stl:design-data (prefix / selection index entity data layer handle flags entityType xd pair tag name width height dip widthTag heightTag widthValue heightValue points pointResult records errors names key textIndex kind category reasons duplicate)
+(defun stl:design-data (prefix / selection index entity data layer handle flags entityType xd pair tag name width height dip widthTag heightTag widthValue heightValue points pointResult records errors names key textIndex kind category reasons duplicate weekly periodInfo period hasDated hasLegacy record)
   ;; Include other curve types so a 2D polyline or LINE is diagnosed, not ignored.
-  (setq selection (ssget "_X" '((0 . "POLYLINE,LWPOLYLINE,LINE,SPLINE,ARC,CIRCLE,ELLIPSE"))) index 0 errors 0)
+  (setq selection (ssget "_X" '((0 . "POLYLINE,LWPOLYLINE,LINE,SPLINE,ARC,CIRCLE,ELLIPSE"))) index 0 errors 0 weekly (= prefix "PROY_DISENO_SEMANAL"))
   (if selection (repeat (sslength selection)
     (setq entity (ssname selection index) index (1+ index) data (entget entity)
           layer (cdr (assoc 8 data)) handle (cdr (assoc 5 data)) entityType (cdr (assoc 0 data))
           flags (cond ((cdr (assoc 70 data))) (T 0)))
-    (if (or (= (strcase layer) prefix) (= (substr (strcase layer) 1 (1+ (strlen prefix))) (strcat prefix "_")))
+    (if (stl:design-layer-p layer prefix)
       (progn
         (setq xd (cdadr (assoc -3 (entget entity '("LINE_XDATA_FIJOS")))))
         (setq tag nil name nil width nil height nil dip nil points nil textIndex -1 kind "" category ""
-              widthTag nil heightTag nil widthValue nil heightValue nil reasons nil duplicate nil)
+              widthTag nil heightTag nil widthValue nil heightValue nil reasons nil duplicate nil period nil)
+        (if weekly
+          (progn
+            (setq periodInfo (stl:weekly-period-info layer))
+            (cond
+              ((= (car periodInfo) "dated") (setq period (cadr periodInfo) hasDated T))
+              ((= (car periodInfo) "legacy") (setq hasLegacy T))
+              (T (setq reasons (list (cadr periodInfo)))))))
         (foreach pair xd
           (cond
             ((= (car pair) 1000)
@@ -441,6 +525,7 @@
             ((not (numberp dip)) (setq reasons (append reasons (list "Falta el ECHADO en el campo 6 de LINE_XDATA_FIJOS para CR/BL."))))
             ((> (abs dip) 90.0) (setq reasons (append reasons (list "ECHADO fuera de rango: debe estar entre -90 y 90 grados (+der/-izq)."))))))
         (setq key (if (eq (type name) 'STR) (strcase (vl-string-trim " \t\r\n" name)) ""))
+        (if (and weekly period (/= key "")) (setq key (strcat period "|" key)))
         (cond
           ((= entityType "LWPOLYLINE")
             (setq reasons (append reasons (list "Es una polilinea ligera 2D (LWPOLYLINE), no una 3DPOLY."))))
@@ -488,7 +573,15 @@
                     (setq reasons (append reasons (list "El primer y ultimo vertice coinciden: el trazado se cierra aunque su propiedad Cerrada indique No.")))))))))
         (if reasons
           (progn (setq errors (1+ errors)) (stl:design-error entity layer handle name reasons))
-          (setq records (cons (list entity name width height points kind category dip) records)))))))
+          (setq records (cons (list entity name width height points kind category dip period) records)))))))
+  ;; No asignar el mes actual ni mezclar lineas antiguas con meses explicitos.
+  (if (and weekly hasDated hasLegacy)
+    (foreach record records
+      (if (null (nth 8 record))
+        (progn
+          (setq errors (1+ errors) data (entget (car record)))
+          (stl:design-error (car record) (cdr (assoc 8 data)) (cdr (assoc 5 data)) (cadr record)
+            (list "Esta linea no indica mes, pero hay otros meses fechados en el dibujo. Renombra su layer a Proyecto_Diseno_Semanal_MM-AA para no mezclar periodos."))))))
   (if (> errors 0)
     (princ (strcat "\nValidacion: " (itoa (length records)) " disenos correctos y " (itoa errors)
       " invalidos. EXPORTERRORES selecciona las entidades con error.")))
@@ -505,8 +598,8 @@
     (princ "\nNo hay entidades con error en el ultimo intento de exportacion de este dibujo."))
   (princ)
 )
-(defun stl:plan-content (stream records / record entity first-line first-point point)
-  (write-line "{\"version\":1,\"coordenadas\":\"WCS\",\"unidades\":\"m\",\"lineas\":[" stream)
+(defun stl:plan-lines (stream records / record entity first-line first-point point)
+  (write-line "[" stream)
   (setq first-line T)
   (foreach record records
     (setq entity (car record))
@@ -525,7 +618,27 @@
       (setq first-point nil)
       (write-line (strcat "[" (stl:coordinate (car point)) "," (stl:coordinate (cadr point)) "," (stl:coordinate (caddr point)) "]") stream))
     (write-line "]}" stream))
-  (write-line "]}" stream)
+  (write-line "]" stream)
+)
+(defun stl:plan-content (stream records / record periods pair first-period)
+  (foreach record records
+    (if (nth 8 record) (setq periods (stl:push-assoc periods (nth 8 record) record))))
+  (if periods
+    (progn
+      (setq periods (vl-sort periods '(lambda (a b) (< (car a) (car b)))) first-period T)
+      (write-line "{\"format\":\"MineCAD.DesignPeriods\",\"version\":2,\"coordenadas\":\"WCS\",\"unidades\":\"m\",\"meses\":{" stream)
+      (foreach pair periods
+        (if (not first-period) (write-line "," stream))
+        (setq first-period nil)
+        (write-line (strcat (stl:json-string (car pair)) ":{\"lineas\":") stream)
+        (stl:plan-lines stream (cdr pair))
+        (write-line "}" stream)
+        (princ (strcat "\n  " (car pair) ": " (itoa (length (cdr pair))) " lineas.")))
+      (write-line "}}" stream))
+    (progn
+      (write-line "{\"version\":1,\"coordenadas\":\"WCS\",\"unidades\":\"m\",\"lineas\":" stream)
+      (stl:plan-lines stream records)
+      (write-line "}" stream)))
   (princ (strcat "\nDisenos exportados: " (itoa (length records)) " lineas."))
 )
 ;; Exporta solo disenos. No reemplaza un JSON valido por un plan vacio.
@@ -539,7 +652,7 @@
         ((> (car data) 0)
           (princ "\nCorrige las lineas invalidas; se conserva el JSON anterior."))
         ((null (cdr data))
-          (princ "\nNo se detectaron 3DPOLY en layers Proy_Diseno_Semanal o Proy_Diseno_Semanal_*. No se escribio ningun JSON.")
+          (princ "\nNo se detectaron 3DPOLY en layers Proyecto_Diseno_Semanal_MM-AA ni en los layers Proy_Diseno_Semanal compatibles. No se escribio ningun JSON.")
           (princ "\nComprueba el nombre del layer y que las lineas esten en este dibujo, no solo en una referencia externa."))
         (T (stl:write-plan (cdr data) (strcat directory "\\Proy_Diseno_Semanal.json"))))))
   (princ)

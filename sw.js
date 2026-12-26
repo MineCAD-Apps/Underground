@@ -1,4 +1,4 @@
-const CACHE = 'visor-mina-v84-colores-autocad';
+const CACHE = 'visor-mina-v85-diseno-mensual';
 
 const PRECACHE = [
   './minecad-core.js',
@@ -29,7 +29,7 @@ const PRECACHE = [
   './view-layout.js?v=24',
   './section-dual-view.js?v=75',
   './viewer-print.js?v=80',
-  './weekly-plan-layer.js?v=81',
+  './weekly-plan-layer.js?v=85',
   './print/design-lines.js',
   './print/plan-file.js',
   './production-catalog.js?v=39',

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MineCAD · Cifrar diseños</title><link rel="stylesheet" href="../minecad-auth.css">
+<style>body{font:14px system-ui;background:#101722;color:#e7edf5;max-width:680px;margin:40px auto;padding:20px}button,input{font:inherit;margin:10px 0;padding:8px}pre{white-space:pre-wrap}a{color:#69d0ef}</style>
+<h1>Cifrar diseños mensuales</h1>
+<p>Selecciona el JSON generado por EXPORTSEMANAL. Se conservarán las líneas separadas por mes. El proceso se realiza en este navegador.</p>
+<input id="file" type="file" accept=".json,application/json" aria-label="JSON de diseños">
+<pre id="status" role="status">Selecciona un archivo.</pre>
+<button id="save" disabled>Descargar MCD</button>
+<p>Usa la contraseña habitual de MineCAD. Publica el archivo descargado en la carpeta de la mina y establece <code>"planDiseno": "Proy_Diseno_Semanal.mcd"</code> en su configuración. Conserva también los Excel de cada mes.</p>
+<script type="module" src="./cifrar-diseno.mjs"></script></html>

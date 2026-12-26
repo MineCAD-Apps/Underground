@@ -1,7 +1,7 @@
 import { fetchMineData, mappedFile } from './minecad-data.js';
 import { planFilePeriod } from './print/plan-file.js';
 import { createMiningPlan } from './print/mining-plan.js';
-import { normalizeDesignLines } from './print/design-lines.js';
+import { designPeriods, selectDesignLines, validateDesignDocument } from './print/design-lines.js';
 import { readMiningWorkbook } from './print/xlsx-reader.js';
 import { workbookMonths, monthlyRecord } from './print/production-data.js';
 import { discoverPlans } from './production-catalog.js?v=39';
@@ -55,7 +55,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
     if (notice) {const text=document.createElement('p');text.className='plan-status';text.textContent=notice;body.append(text);}
   }
   function url(file) { const result = new URL(file,new URL(zone.path,location.href)); if(result.origin!==location.origin)throw Error('Los planes deben estar en el repositorio de la mina.');return result; }
-  async function json(file, optional = false) {const target=mappedFile(zone,file);const response=await fetchMineData(url(target),{cache:'no-store'});if(optional && response.status===404&&!/\.mcd$/i.test(target))return null;if(!response.ok)throw Error(file+': HTTP '+response.status);return normalizeDesignLines(await response.json());}
+  async function json(file, optional = false) {const target=mappedFile(zone,file);const response=await fetchMineData(url(target),{cache:'no-store'});if(optional && response.status===404&&!/\.mcd$/i.test(target))return null;if(!response.ok)throw Error(file+': HTTP '+response.status);const data=await response.json();validateDesignDocument(data);return data;}
   async function load() {
     const token=++generation, currentZone=zone; plans=[];notice='';status='Consultando planes publicados…';sync();render();
     if(!zone){status='';render();return;}
@@ -64,6 +64,9 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       const catalog=await discoverPlans(zone);if(token!==generation)return;notice=catalog.notice;
       const latestFilePeriod=catalog.files.map(planFilePeriod).sort().at(-1), lineCache=new Map();
       function design(file,optional=false){if(!lineCache.has(file))lineCache.set(file,json(file,optional));return lineCache.get(file);}
+      const sharedFile=zone.planDiseno||'Proy_Diseno_Semanal.json';
+      const shared=catalog.files.length?await design(sharedFile,true):null;
+      if(token!==generation)return;
       const results=await Promise.allSettled(catalog.files.map(async filename=>{
         const response=await fetch(url(filename),{cache:'no-store'});if(!response.ok)throw Error(filename+': HTTP '+response.status);
         const book=await readMiningWorkbook(new File([await response.arrayBuffer()],filename));if(token!==generation)return [];
@@ -71,8 +74,8 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
         for(const month of workbookMonths(book,filename)) {
           const dated='Proy_Diseno_Semanal_'+month.period+'.json';
           let lines=null, designFile=dated;
-          if(month.period===latestFilePeriod) {designFile=zone.planDiseno||'Proy_Diseno_Semanal.json';lines=await design(designFile,true);}
-          if(!lines) {designFile=dated;lines=await design(dated,true);}
+          if(shared && (designPeriods(shared) || month.period===latestFilePeriod)) {designFile=sharedFile;lines=selectDesignLines(shared,month.period);}
+          if(!lines) {designFile=dated;const data=await design(dated,true);lines=data?selectDesignLines(data,month.period):null;}
           if(token!==generation)return [];
           const record=monthlyRecord(book,filename,month,lines||[],designFile);
           record.available=!!lines;record.designLines=lines||[];
