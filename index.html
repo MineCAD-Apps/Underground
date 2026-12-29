@@ -675,7 +675,7 @@
 <script src="./vendor/LineSegments2.js"></script>
 <script type="module">
 import { bindMcdCredentials } from './minecad-auth.js';
-import { fetchMineData, fetchMeshDocument, meshCategory, meshColor, meshGeometry, extension } from './minecad-data.js?v=84';
+import { fetchMineData, fetchMeshDocument, meshCategory, meshColor, meshGeometry, extension } from './minecad-data.js?v=87';
 const mcdButton=document.getElementById('btn-mcd-credentials');
 if(document.documentElement.classList.contains('dashboard-embed'))document.body.append(mcdButton);
 bindMcdCredentials(mcdButton);
@@ -690,8 +690,8 @@ import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
 import { createSectionDualView } from './section-dual-view.js?v=78';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
-import { createAnnualProjects } from './annual-projects.js?v=81';
-import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=86';
+import { createAnnualProjects } from './annual-projects.js?v=87';
+import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=87';
 import { createViewerPrint } from './viewer-print.js?v=80';
 import { createSectionControls } from './section-controls.js?v=78';
 import { createSectionContours } from './section-contours.js?v=22';
@@ -1101,7 +1101,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     document.querySelector('.spinner').style.display='';
     showLoading('Cargando zona: ' + zone.name, '0 / ' + zone.models.length + ' archivos');
     renderModelList();
-    const sources=zone.models.slice();
+    const sources=zone.models.slice(),designBundles=[];
+    zone.embeddedDesigns=null;zone.embeddedDesignError=null;zone.designBundleSource=null;
     let loaded = 0;
     const promises = sources.map(async (model) => {
       model.status = 'loading';
@@ -1113,6 +1114,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
         if(isStl&&dashboardBridge?.embedded&&model.category!=='topografia')return [model];
         const data=isStl?await fetchSTL(model.path):await fetchMeshDocument(model.path);
         if (load !== zoneLoad) return [];
+        if(!isStl&&data.designs)designBundles.push({source:model.path,data:data.designs});
         const children=isStl?[{model,geo:parseSTL(data),position:null}]:data.objects.flatMap((object,i)=>{
           const layer=String(object.layer||model.displayName),category=meshCategory(layer,model.category);
           if(dashboardBridge?.embedded&&category!=='topografia')return [];
@@ -1147,6 +1149,8 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     // A different zone may have been selected while a bundle was awaiting credentials.
     if (load !== zoneLoad) { for(const group of groups)for(const m of group||[])if(m.mesh){sceneGroup.remove(m.mesh);m.mesh.geometry.dispose();m.mesh.material.dispose();m.networkWire?.material.dispose();m.mesh=null;}return; }
     zone.models=groups.flat();
+    if(designBundles.length===1){zone.embeddedDesigns=designBundles[0].data;zone.designBundleSource=designBundles[0].source;}
+    else if(designBundles.length>1)zone.embeddedDesignError="Hay varios paquetes con diseños en esta mina. Publica un único paquete de mina para evitar mezclar proyectos.";
     updateStats();
 
     // Reset group rotation before computing bounding box — otherwise Box3 is skewed

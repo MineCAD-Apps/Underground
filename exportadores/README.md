@@ -1,5 +1,7 @@
 # Exportador AutoCAD
 
+**Flujo actual MESH → JSON → MCD:** carga [MCDJSON.lsp](./MCDJSON.lsp). Este [exportador unificado](./EXPORTADOR_UNIFICADO.md) incluye obra minera, geología, proyectos generales y diseños semanales por mes en un solo archivo. La sección siguiente documenta el exportador STL anterior.
+
 Carga `Exportar_stl.lsp` con **APPLOAD**.
 
 Para agrupar diseños por mes, consulta [Planes mensuales](./PLANES_MENSUALES.md). Para convertir el Excel mensual a MCD, usa [MineCAD Encoder](./MineCAD_Encoder_Local.html) y sus [instrucciones](./ENCODER_PLAN_MENSUAL.md).

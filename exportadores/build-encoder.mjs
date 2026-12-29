@@ -15,8 +15,8 @@ function bundle(relative){
  if(/^import\s|^export\s/m.test(source))throw Error('Unsupported offline module syntax: '+relative);
  modules.set(relative,'modules['+JSON.stringify(relative)+']=(()=>{\n'+source+'\nreturn {'+exports.join(',')+'};})();');
 }
-bundle('print/xlsx-reader.js');bundle('print/monthly-plan-package.js');
-const monthly='(()=>{const modules={};\n'+[...modules.values()].join('\n')+'\nglobalThis.MineCADMonthly={...modules["print/monthly-plan-package.js"],...modules["print/plan-file.js"],readMiningWorkbook:modules["print/xlsx-reader.js"].readMiningWorkbook};})();';
+bundle('print/xlsx-reader.js');bundle('print/monthly-plan-package.js');bundle('design-bundle.js');
+const monthly='(()=>{const modules={};\n'+[...modules.values()].join('\n')+'\nglobalThis.MineCADMonthly={...modules["print/monthly-plan-package.js"],...modules["print/plan-file.js"],...modules["design-bundle.js"],readMiningWorkbook:modules["print/xlsx-reader.js"].readMiningWorkbook};})();';
 const core=fs.readFileSync(path.join(root,'minecad-core.js'),'utf8').replace(/^export const .*;\r?$/gm,'');
 const script=source=>'<script>\n'+source.replace(/<\/script/gi,'<\\/script')+'\n</script>';
 const template=fs.readFileSync(path.join(directory,'encoder.template.html'),'utf8');

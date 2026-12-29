@@ -65,8 +65,10 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       const catalog=await discoverPlans(zone);if(token!==generation)return;notice=catalog.notice;
       const latestFilePeriod=catalog.files.map(planFilePeriod).sort().at(-1), lineCache=new Map();
       function design(file,optional=false){if(!lineCache.has(file))lineCache.set(file,json(file,optional));return lineCache.get(file);}
-      const sharedFile=zone.planDiseno||'Proy_Diseno_Semanal.json';
-      const shared=catalog.files.length?await design(sharedFile,true):null;
+      if(zone.embeddedDesignError)throw Error(zone.embeddedDesignError);
+      const embedded=zone.embeddedDesigns?.weekly;
+      const sharedFile=embedded?zone.designBundleSource:zone.planDiseno||'Proy_Diseno_Semanal.json';
+      const shared=embedded||(catalog.files.length?await design(sharedFile,true):null);
       if(token!==generation)return;
       const results=await Promise.allSettled(catalog.files.map(async filename=>{
         const target=mappedFile(zone,filename),response=await fetchMineData(url(target),{cache:'no-store'});if(!response.ok)throw Error(filename+': HTTP '+response.status);
@@ -76,11 +78,11 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
           const dated='Proy_Diseno_Semanal_'+month.period+'.json';
           let lines=null, designFile=dated;
           if(shared && (designPeriods(shared) || month.period===latestFilePeriod)) {designFile=sharedFile;lines=selectDesignLines(shared,month.period);}
-          if(!lines) {designFile=dated;const data=await design(dated,true);lines=data?selectDesignLines(data,month.period):null;}
+          if(!lines&&!embedded) {designFile=dated;const data=await design(dated,true);lines=data?selectDesignLines(data,month.period):null;}
           if(token!==generation)return [];
           const record=monthlyRecord(book,filename,month,lines||[],designFile);
           record.available=!!lines;record.designLines=lines||[];
-          if(!lines)record.plan.warnings=['Falta '+dated+'. Este mes necesita sus propias líneas de diseño para situar el avance.'];
+          if(!lines)record.plan.warnings=[embedded?'El paquete de mina no contiene diseños semanales para '+month.period+'. Exporta el layer Proyecto_Diseno_Semanal_'+month.period.slice(5)+'-'+month.period.slice(2,4)+'.':'Falta '+dated+'. Este mes necesita sus propias líneas de diseño para situar el avance.'];
           records.push(record);
         }
         return records;

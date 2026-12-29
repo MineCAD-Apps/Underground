@@ -33,7 +33,14 @@ $('run').onclick=async()=>{
    if(stop)break;$('state').textContent='Procesando '+file.name;await new Promise(resolve=>requestAnimationFrame(resolve));
    try{
     if(file.size>512*1024*1024+80)throw Error('Archivo superior al límite experimental.');
-    let raw=new Uint8Array(await file.arrayBuffer()),output,name=file.name.replace(/\.[^/.]+$/,''),ext,caption;
+    let raw=new Uint8Array(await file.arrayBuffer()),output,name=file.name.replace(/\.[^/.]+$/,''),ext,caption,bundleSignature;
+    if(operation==='pack'&&/\.json$/i.test(file.name)){
+     const document=JSON.parse(new TextDecoder().decode(raw));
+     if(document.format==='MineCAD.Mesh'&&document.designs){
+      const summary=M.validateDesignBundle(document.designs);bundleSignature=JSON.stringify(document.designs);
+      caption='Paquete mina · '+document.objects.length+' mallas · '+summary.general+' proyectos generales · '+summary.periods.length+' periodos semanales';
+     }
+    }
     if(isExcel(file)){
      if(operation!=='pack')throw Error('Para Excel mensual selecciona Proteger — .mcd.');
      if(representation==='mesh')throw Error('El plan mensual contiene datos. Selecciona Automático o JSON original.');
@@ -47,6 +54,11 @@ $('run').onclick=async()=>{
     if(operation==='pack'){
      const packed=await C.pack(raw,{password,gzip,representation:isExcel(file)?'json':representation});
      output=packed.data;ext='.mcd';caption=(caption||(packed.kind===1?'MCDB':'JSON original'))+' · '+(packed.compressed?'GZIP · ':'')+'AES-GCM';
+     if(bundleSignature){
+      const verified=await C.unpack(output,password),document=verified.kind===C.KIND.mesh?C.mesh.decode(verified.data.buffer.slice(verified.data.byteOffset,verified.data.byteOffset+verified.data.byteLength)):JSON.parse(new TextDecoder().decode(verified.data));
+      if(JSON.stringify(document.designs)!==bundleSignature)throw Error('No se conservaron los diseños dentro del MCD.');
+      M.validateDesignBundle(document.designs);
+     }
      if(isExcel(file)){
       const verified=await C.unpack(output,password);
       if(verified.kind!==C.KIND.json||new TextDecoder().decode(verified.data)!==new TextDecoder().decode(raw))throw Error('No se pudo verificar el plan cifrado.');

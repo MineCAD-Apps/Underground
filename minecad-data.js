@@ -1,5 +1,6 @@
 import { MineCADCore, MineCADBinary } from './minecad-core.js';
 import { unlockMcd } from './minecad-auth.js';
+import { validateDesignBundle } from './design-bundle.js';
 const decoder=new TextDecoder('utf-8',{fatal:true});
 export const extension = file => new URL(file,'https://minecad.invalid/').pathname.split('.').at(-1).toLowerCase();
 export function mappedFile(zone,file){
@@ -33,14 +34,16 @@ export async function fetchMeshDocument(url){
   let data=await r.arrayBuffer(),document;
   if(ext==='mcd'){
     const result=await unlockMcd(data);
-    if(result.kind!==MineCADCore.KIND.mesh)throw Error('Se esperaba un MCD de mallas (MCDB).');
-    data=result.data.buffer;
+    if(result.kind===MineCADCore.KIND.json)document=JSON.parse(decoder.decode(result.data));
+    else if(result.kind===MineCADCore.KIND.mesh)data=result.data.buffer.slice(result.data.byteOffset,result.data.byteOffset+result.data.byteLength);
+    else throw Error('Se esperaba un MCD de geometría MineCAD.');
   }
-  document=ext==='json'?JSON.parse(decoder.decode(data)):MineCADBinary.decode(data);
+  document ||= ext==='json'?JSON.parse(decoder.decode(data)):MineCADBinary.decode(data);
   MineCADBinary.assertDoc(document);
   if(document.coordinateSystem&&document.coordinateSystem!=='WCS')throw Error('Sistema de coordenadas no compatible.');
   if(document.vertexEncoding&&document.vertexEncoding!=='relativeXYZ')throw Error('Codificación de vértices no compatible.');
   for(const mesh of document.objects)MineCADBinary.validMesh(mesh);
+  if(document.designs)validateDesignBundle(document.designs);
   return document;
 }
 export function meshCategory(layer,fallback='topografia'){
