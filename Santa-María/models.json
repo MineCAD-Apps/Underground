@@ -17,7 +17,9 @@
     ],
     "spacing": 10
   },
-  "geologia": [],
+  "geologia": [
+    "geologia.mcd"
+  ],
   "proyectos": [],
   "planMensual": "plan_mensual_2026-12.xlsx",
   "planAnual": "../Unificacion/MINECAD - Base de planeacion y escenarios - 2026-12-09.xlsx",
