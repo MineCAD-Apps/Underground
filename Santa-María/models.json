@@ -23,5 +23,7 @@
   "proyectos": [],
   "planMensual": "plan_mensual_2026-12.xlsx",
   "planAnual": "../Unificacion/MINECAD - Base de planeacion y escenarios - 2026-12-09.xlsx",
-  "planAnualEscenario": "94e81823-ade1-47cb-a8ca-09595fcdcac7"
+  "planAnualEscenario": "94e81823-ade1-47cb-a8ca-09595fcdcac7",
+  "proyectosDiseno": "Planes/Proy_Diseno_General.mcd",
+  "planDiseno": "Planes/Proy_Diseno_Semanal.mcd"
 }

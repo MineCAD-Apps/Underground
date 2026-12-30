@@ -66,7 +66,7 @@ export function createWeeklyPlanLayer({ THREE, container, sceneGroup, cadToScene
       const latestFilePeriod=catalog.files.map(planFilePeriod).sort().at(-1), lineCache=new Map();
       function design(file,optional=false){if(!lineCache.has(file))lineCache.set(file,json(file,optional));return lineCache.get(file);}
       if(zone.embeddedDesignError)throw Error(zone.embeddedDesignError);
-      const embedded=zone.embeddedDesigns?.weekly;
+      const embedded=zone.planDiseno?null:zone.embeddedDesigns?.weekly;
       const sharedFile=embedded?zone.designBundleSource:zone.planDiseno||'Proy_Diseno_Semanal.json';
       const shared=embedded||(catalog.files.length?await design(sharedFile,true):null);
       if(token!==generation)return;

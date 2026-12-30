@@ -79,7 +79,7 @@ export function createAnnualProjects({THREE,sceneGroup,cadToScene,onAnimationMod
         try{const response=await get(file);if(token!==generation)return;if(response.ok)book=await readMiningWorkbook(new File([await response.arrayBuffer()],file),{annual:true,scenario:zone.planAnualEscenario});else if(response.status!==404)annualIssue='Excel anual HTTP '+response.status;}catch(e){annualIssue=e.message;}
         if(token!==generation)return;
         if(zone.embeddedDesignError)throw Error(zone.embeddedDesignError);
-        let data=zone.embeddedDesigns?.general;
+        let data=zone.proyectosDiseno?null:zone.embeddedDesigns?.general;
         if(!data){const design=await fetchMineData(new URL(mappedFile(zone,source),base),{cache:'no-store'});if(token!==generation)return;if(design.ok)data=await design.json();else if(design.status!==404||/\.mcd$/i.test(mappedFile(zone,source)))throw Error('Diseño de proyectos HTTP '+design.status);}
         if(data){designFound=true;const items=Array.isArray(data)?data:data.lineas||data.obras||data.lines;if(!Array.isArray(items))throw Error('JSON de proyectos sin lista de líneas.');for(const item of items){try{lines.push(...normalizeDesignLines([item]));}catch(e){lineIssues.push((item.nombre||item.name||'Línea sin nombre')+': '+e.message);}}}
         if(token!==generation)return;

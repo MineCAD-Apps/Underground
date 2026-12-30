@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   await page.waitForFunction(()=>layer.exportState().plans.filter(p=>p.period.endsWith('-12')).length===2);
   assert.deepEqual(await page.evaluate(()=>layer.exportState().plans.filter(p=>p.period.endsWith('-12')).map(p=>[p.period,p.designLines[0].points[0][0]])),[['2026-12',10],['2027-12',30]]);
   assert.equal(await page.evaluate(()=>layer.exportState().plans.filter(p=>p.period.endsWith('-11')).every(p=>!p.available&&p.designLines.length===0)),true);
-  await page.evaluate(()=>layer.setZone({path:'./Mina/',planDiseno:'Proy_Diseno_Semanal.mcd',planMensual:['plan_mensual_2026-12.xlsx','plan_mensual_2027-12.xlsx']},new THREE.Vector3()));
+  await page.evaluate(()=>layer.setZone({path:'./Mina/',planDiseno:'Proy_Diseno_Semanal.mcd',embeddedDesigns:{weekly:{lineas:[{nombre:'Desactualizado',ancho:3,alto:3,vertices:[[999,0,1900],[1019,0,1900]]}]}},planMensual:['plan_mensual_2026-12.xlsx','plan_mensual_2027-12.xlsx']},new THREE.Vector3()));
   await page.locator('input[name=password]').fill(password);await page.locator('button[value=unlock]').click();
   await page.waitForFunction(()=>layer.exportState().plans.filter(p=>p.period.endsWith('-12')).length===2);
   assert.deepEqual(await page.evaluate(()=>layer.dashboardLines('2027-12-15')[0].points[0]),[30,0,1900]);
