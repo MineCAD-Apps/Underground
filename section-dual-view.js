@@ -2,7 +2,7 @@ import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { referenceAxes, sectionReferenceLine } from './view-layout.js?v=24';
 import { pointerZoomDelta } from './pointer-navigation.js?v=25';
 
-export function createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene, getZone, getAzimuth, resizeMain, onState, onPick }) {
+export function createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene, getZone, getAzimuth, getExtraModels = () => [], resizeMain, onState, onPick }) {
   const pane = document.createElement('div'); pane.id = 'section-reference'; pane.hidden = true;
   const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setClearColor(0xedf3f8);
   const caption = document.createElement('span'); caption.className = 'split-caption';
@@ -16,7 +16,7 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
   const guide = new THREE.Line(guideGeometry, new THREE.LineBasicMaterial({ color: 0xffdc42, depthTest: false, depthWrite: false })); guideScene.add(guide);
   function fit() {
     const zone = getZone(), box = new THREE.Box3();
-    for (const model of zone?.models || []) if (model.mesh && model.visible) box.expandByObject(model.mesh);
+    for (const model of [...(zone?.models || []), ...getExtraModels()]) if (model.mesh && model.visible) box.expandByObject(model.mesh);
     if (box.isEmpty()) return;
     box.getCenter(center);
     const axes = referenceAxes(THREE, getAzimuth(), state.mode === 'bank'), right = axes.up.clone().cross(axes.normal).normalize();
@@ -62,7 +62,7 @@ export function createSectionDualView({ THREE, container, scene, sceneGroup, cad
       let hit;
       if (state.mode === 'bank') {
         // The longitudinal reference shows the whole mine, without section clipping.
-        const meshes = (getZone()?.models || []).filter(model => model.visible && model.mesh).map(model => model.mesh);
+        const meshes = [...(getZone()?.models || []), ...getExtraModels()].filter(model => model.visible && model.mesh).map(model => model.mesh);
         const visible = object => { for (let node = object; node; node = node.parent) if (!node.visible) return false; return true; };
         hit = ray.intersectObjects(meshes, true).find(intersection => visible(intersection.object))?.point;
       } else {

@@ -23,6 +23,8 @@ function cubeStl() {
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/models.json',route=>route.fulfill({json:{models:['synthetic.stl']}}));
  await page.route('**/synthetic.stl',route=>route.fulfill({body:cubeStl()}));
+ await page.route('**/print/xlsx-reader.js*',route=>route.fulfill({contentType:'text/javascript',body:'export async function readMiningWorkbook(file){return {format:"flexible",weeks:[{month:11,yearOffset:0,startDay:24,endDay:30,advances:[{name:"Rampa",metres:5}]},{month:12,yearOffset:0,startDay:1,endDay:7,advances:[{name:"Rampa",metres:15}]}]};}'}));
+ await page.route('**/Proy_Diseno_Semanal*.json',route=>/Proy_Diseno_Semanal(?:_2026-12)?\.json$/.test(route.request().url())?route.fulfill({json:{lineas:[{nombre:'Rampa',tipo:'R',categoria:'P',ancho:4,alto:3,vertices:[[428790,2984000,1780],[428830,2984000,1780]]}]}}):route.fulfill({status:404,body:'{}'}));
  await page.route('https://api.github.com/repos/MineCAD-Apps/Underground/contents/**',route=>route.fulfill({json:route.request().url().includes('Unificacion')?[]:[{type:'file',name:'plan_mensual_2026-12.xlsx'},{type:'file',name:'plan_mensual_2027-12.xlsx'},{type:'file',name:'Proy_Diseno_Semanal_2026-12.json'}]}));
  await page.route('**/plan_mensual_2027-12.xlsx',route=>route.fulfill({body:fs.readFileSync(path.join(root,'Santa-María/plan_mensual_2026-12.xlsx'))}));
  await page.route('**/vendor/three.min.js',route=>{
@@ -32,7 +34,7 @@ function cubeStl() {
  try {
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.waitForFunction(()=>document.getElementById('loading-overlay').classList.contains('hidden'),{timeout:60000});
-  assert.equal(await page.locator('input[type=file]').count(),0);assert.equal(await page.locator('#mining,#mining-load,#load-design').count(),0);
+  assert.equal(await page.locator('input[type=file]').count(),1);assert.equal(await page.locator('input[type=file]').getAttribute('id'),'dxf-file');assert.equal(await page.locator('#mining,#mining-load,#load-design').count(),0);
   await page.getByText('Santa-María',{exact:true}).click();
   await page.waitForSelector('#production-tree [data-period="2026-12"]',{state:'attached',timeout:60000});
   await page.waitForSelector('#production-tree [data-period="2027-12"]',{state:'attached',timeout:60000});

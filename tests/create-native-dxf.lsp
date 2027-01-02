@@ -1,0 +1,12 @@
+;; Scratch drawing only: generate a DXF using AutoCAD's own writer.
+(defun c:CREATEDXFTEST (/ layer entity)
+  (foreach layer '("Ruta" "Área" "Malla") (command "_.-LAYER" "_New" layer ""))
+  (command "_.LINE" "_non" '(426000.0 2960000.0 1900.0) "_non" '(426010.0 2960000.0 1900.0) "")
+  (setq entity (entlast)) (entmod (subst '(8 . "Ruta") (assoc 8 (entget entity)) (entget entity)))
+  (command "_.3DPOLY" "_non" '(426000.0 2960000.0 1900.0) "_non" '(426010.0 2960000.0 1900.0) "_non" '(426010.0 2960010.0 1900.0) "_non" '(426000.0 2960010.0 1900.0) "_Close")
+  (setq entity (entlast)) (entmod (subst '(8 . "Área") (assoc 8 (entget entity)) (entget entity)))
+  (command "_.MESH" "_Box" "_non" '(426000.0 2960000.0 1900.0) "_non" '(426010.0 2960010.0 1900.0) 5.0)
+  (setq entity (entlast)) (entmod (subst '(8 . "Malla") (assoc 8 (entget entity)) (entget entity)))
+  (command "_.DXFOUT" (strcat dxf:test-dir "/native.dxf") "16")
+  (if (findfile (strcat dxf:test-dir "/native.dxf")) (princ "\nNATIVE_DXF_CREATED"))
+  (princ))

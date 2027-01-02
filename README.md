@@ -1,5 +1,7 @@
 # Visor-mina
 
+[Importar información adicional desde DXF, con WCS y metros fijos](DXF_IMPORT.md).
+
 [Editor BL: delimitación sobre geometría real, biblioteca y secciones PDF](EDITOR_BL.md).
 
 [Proyectos completos, revisión y Gantt del Excel anual](PROYECTOS_ANUALES.md).

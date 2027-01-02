@@ -1,7 +1,11 @@
-const CACHE = 'visor-mina-v87-paquete-unificado';
+const CACHE = 'visor-mina-v89-dxf-wcs-metros';
 
 const PRECACHE = [
   './minecad-core.js',
+  './dxf-imports.js?v=89',
+  './dxf-geometry.js',
+  './dxf-worker.js',
+  './vendor/dxf-parser.js',
   './minecad-auth.js',
   './minecad-vault.js',
   './minecad-data.js',
@@ -11,7 +15,7 @@ const PRECACHE = [
   './minecad-theme.css?v=77',
   './section-controls.js?v=78',
   './minecad-theme.css?v=76',
-  './section-dual-view.js?v=78',
+  './section-dual-view.js?v=89',
   './bl-zone-editor.js?v=73',
   './bl-zone-editor.css?v=73',
   './bl-blast-exchange.js',
@@ -29,7 +33,7 @@ const PRECACHE = [
   './orthographic-depth.js?v=36',
   './view-layout.js?v=24',
   './section-dual-view.js?v=75',
-  './viewer-print.js?v=80',
+  './viewer-print.js?v=89',
   './weekly-plan-layer.js?v=87',
   './print/monthly-plan-package.js',
   './print/design-lines.js',

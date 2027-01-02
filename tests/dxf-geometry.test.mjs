@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {parseDxf,DXF_LIMITS} from '../dxf-geometry.js';
+import fixture from './dxf-fixture.cjs';
+const require=createRequire(import.meta.url),THREE=require('../vendor/three.min.js'),Parser=require('../vendor/dxf-parser.js');
+const options={THREE,Parser,origin:[426000,1900,-2960000]};
+const parse=text=>parseDxf(text,options),close=(a,b)=>assert(Math.abs(a-b)<1e-5,a+' differs from '+b);
+const area=array=>{let total=0;for(let i=0;i<array.length;i+=9){const a=new THREE.Vector3().fromArray(array,i),b=new THREE.Vector3().fromArray(array,i+3),c=new THREE.Vector3().fromArray(array,i+6);total+=b.sub(a).cross(c.sub(a)).length()/2;}return total;};
+let data=parse(fixture.basic());
+assert.equal(data.units,'m');assert.equal(data.layers.length,3);assert(data.warnings.some(w=>w.includes('3DSOLID')));
+const route=data.layers.find(l=>l.name==='Ruta');assert.equal(route.color,0x3388ee);assert.equal(route.groups[0].color,0x3388ee);
+const positions=route.groups[0].lines;close(positions[0],0);close(positions[3],10);close(positions[2],0);
+// Header units are millimetres and INSBASE is nonzero: neither may move/scale WCS.
+close(data.cadBounds[0][0],426000);close(area(data.layers.find(l=>l.name==='Área').groups[0].areas),100);
+assert.equal(data.layers.find(l=>l.name==='Malla').groups[0].triangles.length,9);
+data=parse(fixture.document([fixture.line('Apagada'),fixture.line('Precisa',426000.003)]));
+assert.equal(data.layers.find(l=>l.name==='Apagada').visible,false);close(data.layers.find(l=>l.name==='Precisa').groups[0].lines[0],.003);
+const legacy=[0,'POLYLINE',8,'Elevada',66,1,70,1,10,0,20,0,30,1904];
+for(const [x,y] of [[426000,2960000],[426010,2960000],[426010,2960010],[426000,2960010]])legacy.push(0,'VERTEX',8,'Elevada',10,x,20,y,30,0,70,0);legacy.push(0,'SEQEND');
+data=parse(fixture.document(legacy));close(data.layers[0].groups[0].lines[1],4);close(area(data.layers[0].groups[0].areas),100);
+const blocks=[0,'BLOCK',2,'Prueba',70,0,fixture.vertex(100,100,0),0,'LINE',8,'0',fixture.vertex(100,100,0),11,110,21,100,31,0,0,'ENDBLK'];
+const insert=[0,'INSERT',8,'Ruta',2,'Prueba',fixture.vertex(426000,2960000),41,2,42,2,43,1,50,90,70,2,71,1,44,12];
+data=parse(fixture.document(insert,blocks));assert.equal(data.layers[0].groups[0].lines.length,12);const p=data.layers[0].groups[0].lines;
+close(p[0],0);close(p[3],0);close(p[5],-20);close(p[8],-12);close(p[11],-32);
+const bulge=[0,'LWPOLYLINE',8,'Arco',90,2,70,0,38,1900,10,426000,20,2960000,42,1,10,426010,20,2960000];
+data=parse(fixture.document(bulge));assert(data.layers[0].groups[0].lines.length>30);close(data.cadBounds[0][1],2959995);
+const ocs=[0,'LWPOLYLINE',8,'OCS',90,2,70,0,38,-1900,210,0,220,0,230,-1,10,-426000,20,2960000,10,-426010,20,2960000];
+data=parse(fixture.document(ocs));close(data.layers[0].groups[0].lines[0],0);close(data.layers[0].groups[0].lines[3],10);close(data.layers[0].groups[0].lines[1],0);
+const hatch=[0,'HATCH',8,'Hueco',fixture.vertex(0,0,1900),210,0,220,0,230,1,2,'SOLID',70,1,71,0,91,2];
+for(const ring of [[[426000,2960000],[426010,2960000],[426010,2960010],[426000,2960010]],[[426003,2960003],[426007,2960003],[426007,2960007],[426003,2960007]]]){hatch.push(92,2,72,0,73,1,93,4);for(const [x,y]of ring)hatch.push(10,x,20,y);hatch.push(97,0);}hatch.push(75,0,76,1,98,0);
+data=parse(fixture.document(hatch));assert.deepEqual(data.warnings,[]);close(area(data.layers[0].groups[0].areas),84);
+const ellipse=[0,'ELLIPSE',8,'Elipse',fixture.vertex(426000,2960000),11,5,21,0,31,0,40,.5,41,0,42,Math.PI*2,210,0,220,1,230,0];
+data=parse(fixture.document(ellipse));close(data.cadBounds[0][1],2960000);close(data.cadBounds[1][1],2960000);close(data.cadBounds[0][2],1897.5);
+assert.throws(()=>parse('AutoCAD Binary DXF\0'),/binario/);assert.throws(()=>parse('bad file'),/DXF/);
+const recursive=[0,'BLOCK',2,'Loop',70,0,fixture.vertex(0,0,0),0,'INSERT',2,'Loop',fixture.vertex(0,0,0),0,'ENDBLK'];
+data=parse(fixture.document([fixture.line(),0,'INSERT',2,'Loop',fixture.vertex(0,0,0)],recursive));assert(data.warnings.some(w=>w.includes('recursivo')));
+const limit=DXF_LIMITS.vertices;try{DXF_LIMITS.vertices=1;assert.throws(()=>parse(fixture.basic()),/demasiados/);}finally{DXF_LIMITS.vertices=limit;}
+console.log('PASS DXF: fixed metres/WCS, precision, ByLayer RGB, closed areas, MESH, 2D elevation, blocks/arrays, bulges, OCS, ellipses, hatch holes, paper space, warnings and limits');

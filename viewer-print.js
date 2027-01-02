@@ -6,7 +6,7 @@ export function centeredCadPositions(THREE, mesh, inverseCad) {
   return data;
 }
 
-export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, getWeeklyState, getAnnualModels = () => [], onEnter, resizeMain }) {
+export function createViewerPrint({ THREE, container, cadToScene, getZone, getAzimuth, getSurfaceLines, getWeeklyState, getAnnualModels = () => [], getSupplementalModels = () => [], onEnter, resizeMain }) {
   const frame = document.createElement('iframe'); frame.id = 'print-workspace'; frame.title = 'Preparación de impresión MineCAD'; frame.hidden = true;
   container.append(frame); const button = document.getElementById('btn-prepare-print');
   const inverse = cadToScene.clone().invert(); let ready = false, active = false, generation = 0, session = '', lastStyles = '', lastSync = 0;
@@ -23,7 +23,7 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     if (!active || !ready) return;
     const zone = getZone(), token = ++generation;
     if (!zone?.origin) { send({ type: 'drawing-changed', text: 'Espera a que termine de cargar la mina.' }); return; }
-    const models = [...zone.models.filter(m => m.mesh), ...getAnnualModels()], origin = zone.origin.clone().applyMatrix4(inverse);
+    const models = [...zone.models.filter(m => m.mesh), ...getAnnualModels(), ...getSupplementalModels()], origin = zone.origin.clone().applyMatrix4(inverse);
     session = crypto.randomUUID(); lastStyles = '';
     send({ type: 'begin', session, drawing: zone.name, drawingKey: zone.path, seccionesGeologicas: zone.seccionesGeologicas || null, origin: origin.toArray(), count: models.length });
     for (const model of models) {
@@ -59,8 +59,8 @@ export function createViewerPrint({ THREE, container, cadToScene, getZone, getAz
     syncStyles(timestamp) {
       if (!active || !ready || !session || timestamp - lastSync < 500) return; lastSync = timestamp;
       const zone = getZone(); if (!zone) return;
-      const models = [...zone.models.filter(m => m.mesh), ...getAnnualModels()].map(m => ({ id: m.path, layer: m.displayName, color: m.color, visible: m.category === 'annual' || m.visible && m.mesh.visible && m.opacity !== 0 }));
-      const key = JSON.stringify([models, getSurfaceLines().map(l => [l.name, l.visible, l.positions.length])]);
+      const models = [...zone.models.filter(m => m.mesh), ...getAnnualModels(), ...getSupplementalModels()].map(m => ({ id: m.path, layer: m.displayName, color: m.color, visible: m.category === 'annual' || m.visible && m.mesh.visible && m.opacity !== 0 }));
+      const key = JSON.stringify([models, getSurfaceLines().map(l => [l.name, l.visible, l.color, l.positions.length])]);
       if (key !== lastStyles) { send({ type: 'styles', session, models }); send({ type: 'topography-lines', session, lines: surfaceMessage() }); lastStyles = key; }
     }
   };

@@ -687,15 +687,16 @@ import { pointerZoomDelta, viewCenterPivot } from './pointer-navigation.js?v=35'
 import { createOrthographicDepthFitter } from './orthographic-depth.js?v=36';
 import { createRockMaterial } from './rock-material.js?v=38';
 import { defaultMineAzimuth, referenceAxes } from './view-layout.js?v=24';
-import { createSectionDualView } from './section-dual-view.js?v=78';
+import { createSectionDualView } from './section-dual-view.js?v=89';
 import { bindViewerRefresh } from './viewer-update.js?v=41';
 bindViewerRefresh(document.getElementById('btn-refresh-viewer'));
 import { createAnnualProjects } from './annual-projects.js?v=88';
 import { createWeeklyPlanLayer } from './weekly-plan-layer.js?v=88';
-import { createViewerPrint } from './viewer-print.js?v=80';
+import { createViewerPrint } from './viewer-print.js?v=89';
 import { createSectionControls } from './section-controls.js?v=78';
 import { createSectionContours } from './section-contours.js?v=22';
 import { createSurfaceLayers } from './surface-layers.js?v=81';
+import { createDxfImports } from './dxf-imports.js?v=89';
 
 (function () {
   'use strict';
@@ -723,7 +724,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
   /* ═══════════════════════════════════════════════
      THREE SETUP
   ═══════════════════════════════════════════════ */
-  let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null, dashboardBridge = null;
+  let sectionDual = null, printWorkspace = null, weeklyPlan = null, annualProjects = null, dashboardBridge = null, dxfImports = null;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0xedf3f8);
@@ -1082,6 +1083,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     weeklyPlan?.setZone(null, null);
     utilityLayers.setZone(null);
     surfaceLayers.setZone(null);
+    dxfImports?.setZone(null,null);
     clearScene();
     renderZoneList();
     renderModelList();
@@ -1160,6 +1162,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     panX = 0; panY = 0; rotX = 0; rotY = 0; zoom = 1;
     const origin = centerZoneAtOrigin(zone);
     zone.origin = origin;
+    dxfImports?.setZone(zone,origin);
     sectionControls.setZone(origin, profileAzimuth);
 
     weeklyPlan?.setZone(zone, origin);
@@ -1335,6 +1338,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
       }
     });
     modelListEl.appendChild(surfaceLayers.panel);
+    if(dxfImports)modelListEl.appendChild(dxfImports.panel);
     weeklyPlan?.mount();
     annualProjects?.mount();
   }
@@ -1432,6 +1436,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
       if (m.mesh && (!visibleOnly || (m.visible && m.mesh.visible))) { box.expandByObject(m.mesh); hasAny = true; }
     }));
     hasAny = surfaceLayers.expandBounds(box) || hasAny;
+    hasAny = dxfImports?.expandBounds(box) || hasAny;
     hasAny = weeklyPlan?.expandBounds(box) || hasAny;
     hasAny = annualProjects?.expandBounds(box) || hasAny;
     if (!hasAny) return;
@@ -1746,6 +1751,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     _raycaster.setFromCamera(_mouse, getActiveCamera());
     const meshes = [];
     zones.forEach(z => z.models.forEach(m => { if (m.mesh && m.visible) meshes.push(m.mesh); }));
+    meshes.push(...(dxfImports?.pickables||[]));
     const hits = _raycaster.intersectObjects(meshes, true);
     const visibleHit = hits.find(hit => sectionControls.containsWorld(hit.point));
     if (!visibleHit) return null;
@@ -1793,6 +1799,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
 
   document.getElementById('btn-show-all').addEventListener('click', () => {
     surfaceLayers.setAllVisible(true);
+    dxfImports?.setAllVisible(true);
     zones.forEach(z => z.models.forEach(m => {
       m.visible = true;
       if (m.mesh) m.mesh.visible = true;
@@ -1802,6 +1809,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
 
   document.getElementById('btn-hide-all').addEventListener('click', () => {
     surfaceLayers.setAllVisible(false);
+    dxfImports?.setAllVisible(false);
     zones.forEach(z => z.models.forEach(m => {
       m.visible = false;
       if (m.mesh) m.mesh.visible = false;
@@ -1901,7 +1909,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
 
   let previousSectionState = null;
   sectionDual = createSectionDualView({ THREE, container, scene, sceneGroup, cadToScene,
-    getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth, resizeMain: resize,
+    getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth, getExtraModels: () => dxfImports?.referenceModels || [], resizeMain: resize,
     onPick: point => sectionControls.pick(point),
     onState(state, picking) {
       if (state.mode === 'off') { if (previousSectionState?.mode !== 'off') { viewMode = 'libre'; updateViewButtons(); } previousSectionState = state; return; }
@@ -1947,9 +1955,10 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     applyPose(pose){cancelHold();pivotLocal.set(0,0,0);pivotWorld.set(0,0,0);rotX=pose.rotation[0];rotY=pose.rotation[1];sceneGroup.rotation.set(THREE.MathUtils.degToRad(rotX),THREE.MathUtils.degToRad(rotY),0);sceneGroup.position.set(0,0,0);const target=new THREE.Vector3(...pose.center).applyMatrix4(cadToScene).sub(zones[activeZoneIdx].origin).applyEuler(sceneGroup.rotation);panX=target.x;panY=target.y;panZ=target.z;zoom=1;baseDist=pose.height/1.1;viewMode=pose.mode;profileAzimuth=pose.azimuth;buildOrthoCamera();useOrtho=true;autoRotate=false;updateViewButtons();}
   });
   if(dashboardBridge.embedded)new ResizeObserver(resize).observe(container);
+  dxfImports=createDxfImports({THREE,sceneGroup,cadToScene,onChange:event=>{if(event.geometry)printWorkspace?.refresh();},onFit:()=>{cancelHold();fitCamera(true);}});
   printWorkspace = createViewerPrint({ THREE, container, cadToScene, getZone: () => zones[activeZoneIdx], getAzimuth: () => profileAzimuth,
     getWeeklyState: () => weeklyPlan.exportState(), getAnnualModels: () => annualProjects?.printModels || [],
-    getSurfaceLines: () => surfaceLayers.printLines, resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
+    getSurfaceLines: () => [...surfaceLayers.printLines,...(dxfImports?.printLines||[])], getSupplementalModels: () => dxfImports?.models || [], resizeMain: resize, onEnter: () => { annualProjects.pause(); sectionControls.setMode('off'); cancelHold(); } });
 
   function animate(timestamp) {
     requestAnimationFrame(animate);
@@ -2011,7 +2020,7 @@ import { createSurfaceLayers } from './surface-layers.js?v=81';
     }
 
     sceneGroup.updateMatrixWorld(true);
-    sectionContours.render(getActiveCamera(), zones[activeZoneIdx]?.models || [], sectionControls.contourPlanes);
+    sectionContours.render(getActiveCamera(), [...(zones[activeZoneIdx]?.models || []),...(dxfImports?.models||[])], sectionControls.contourPlanes);
     sectionDual.render();
     const showPivot = performance.now() < pivotMarkerUntil;
     pivotMarker.hidden = !showPivot;
